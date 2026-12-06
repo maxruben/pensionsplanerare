@@ -126,9 +126,16 @@ vänster för att gå vidare, och **Avbryt** stänger fönstret när som helst.
 4. **Granska och använd.** En sammanfattning visar planens namn, antal
    brytpunkter, om inkomst per försäkring kom med och alla försäkringar
    med start och längd. Knappen lägger in planen i appen. Den heter
-   **Använd → Ny flik** för en ny plan, **Använd → Ersätt befintlig** när
-   en plan med samma namn redan är öppen och **Använd → Lägg till i tom
-   flik** när ingen plan är inläst.
+   **Använd → Ny flik** för en ny plan och **Använd → Lägg till i tom
+   flik** när ingen plan är inläst. Är en plan med samma namn redan
+   öppen får du två val:
+   - **Använd → Ersätt befintlig** skriver över den gamla planen.
+   - **Använd → Behåll den gamla** döper om den gamla planen till namnet
+     plus hämtningsdatum, t.ex. "2027-01 plan (hämtad 2026-10-16)", och
+     lägger den nya i en egen flik bredvid. Använd det när du vill
+     jämföra den nya prognosen med den tidigare, t.ex. i
+     **Jämför planer...**. Saknar den gamla planen hämtningsdatum får
+     den tillägget "(gammal)".
 
 ![Steg 2 i Hämta-fönstret: lista över uttagsplaner med sökfält](docs/screenshots/wizard_plan_list.png)
 
@@ -200,6 +207,11 @@ rätt sida i Chrome och försöka igen.
 - **Globala inställningar** (uppe): sparande, tillväxt, utgiftsbrytpunkter
 
 ![Månadsvis detalj — eget fönster med inkomst, utgifter och diff per månad för den aktiva planen](docs/screenshots/monthly_detail.png)
+
+> **Beloppen är en ögonblicksbild.** Allt du ser bygger på prognosen den
+> dag planen hämtades. De omräkningar av pensionerna som görs vid varje
+> årsskifte är inte medräknade — se
+> [Planen är en ögonblicksbild](#planen-är-en-ögonblicksbild).
 
 ### Totalbelopp per försäkring
 
@@ -525,6 +537,42 @@ Sparade planer inkluderar hämtade och genererade (`SIM_FROM_*`,
   start.
 
 Se [BERAKNINGAR.md](BERAKNINGAR.md) för exakta formler.
+
+### Planen är en ögonblicksbild
+En hämtad plan innehåller minpension.se:s prognos **den dag du hämtade
+den**. Appen räknar vidare på de månadsbeloppen och gör inga egna
+antaganden om hur de förändras.
+
+Det som **inte** är medräknat är de omräkningar som görs vid varje
+årsskifte:
+- **Allmän pension**: ny pensionsrätt för det senast taxerade året,
+  uppräkning (indexering) av det intjänade och arvsvinster. Även efter
+  att du börjat ta ut pensionen räknas den om varje år.
+- **Tjänstepension och privat pension**: värdeutveckling och eventuella
+  nya inbetalningar som avviker från det prognosen antog.
+
+När de verkliga uppgifterna för året har kommit in ändras prognosen på
+minpension.se, och därmed månadsbeloppen för en i övrigt oförändrad
+plan. En plan som hämtades före årsskiftet kan därför visa andra belopp
+och kurvor än samma plan hämtad efteråt. Skillnaden per månad kan vara
+liten, men den gäller varje månad och växer över tid i kvar-grafen.
+
+**Ju längre du har kvar till uttaget, desto mer hinner ändras.** Varje
+årsskifte fram till dess ger en ny omräkning, och du tjänar dessutom in
+ny pension varje år du arbetar. En plan som hämtas många år före
+uttaget är därför en grövre uppskattning än en som hämtas året innan.
+
+**Så hanterar du det:**
+- **Hämta om planen en gång om året**, lämpligen i december eller
+  januari när årets uppgifter har lagts in. Hämtar du en plan med samma
+  namn kan den ersätta den gamla (**Använd → Ersätt befintlig**), eller
+  så behåller du den gamla bredvid för att se vad som ändrats
+  (**Använd → Behåll den gamla**).
+- Du ser när planen hämtades under plannamnet i rutan **Aktiv plan**,
+  eller genom att hålla muspekaren över flikens namn.
+- Se över **utgifterna** samtidigt. De anges i dagens penningvärde och
+  räknas inte heller upp av appen, så en del av pensionens uppräkning
+  motsvaras av att priserna har stigit.
 
 ### Skattesänkningen året efter riktåldern
 Skatten på pension sänks kraftigt från 1 januari **året efter du fyllt

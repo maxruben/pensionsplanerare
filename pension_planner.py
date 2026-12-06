@@ -8434,6 +8434,60 @@ class PensionPlannerApp:
             self._plans_dirty = True
             self._update_window_title()
 
+    def old_plan_name_for(self, tab) -> str:
+        """Namnet en plan får när den behålls som gammal version vid en ny
+        hämtning: plannamnet plus hämtningsdatum, t.ex.
+        '2027-01 plan (hämtad 2026-10-16)'. Saknas hämtningsdatum används
+        '(gammal)'. Löpnummer läggs till om namnet redan är upptaget."""
+        name = tab.parsed.plan_name
+        fetched_date = (tab.fetched_at or '')[:10]
+        if fetched_date:
+            base = f'{name} (hämtad {fetched_date})'
+        else:
+            base = f'{name} (gammal)'
+        taken = {t.parsed.plan_name for t in self.tabs if t.parsed}
+        new_name = base
+        n = 2
+        while new_name in taken:
+            new_name = f'{base} #{n}'
+            n += 1
+        return new_name
+
+    def rename_plan_as_old(self, tab) -> str:
+        """Döp om planen i fliken till old_plan_name_for(tab) så att en ny
+        hämtning av samma plan kan läggas bredvid i stället för att skriva
+        över den. Hämtningsdatumet behålls. Returnerar det nya namnet."""
+        old_name = tab.parsed.plan_name
+        new_name = self.old_plan_name_for(tab)
+        text = tab.paste_text.get('1.0', 'end-1c')
+        renamed = _rename_plan_in_text(text, old_name, new_name)
+        try:
+            text_has_name = (
+                parse_minpension_text(renamed).plan_name == new_name
+            )
+        except Exception:
+            text_has_name = False
+        if text_has_name:
+            fetched_at = tab.fetched_at
+            tab.paste_text.delete('1.0', 'end')
+            tab.paste_text.insert('1.0', renamed)
+            tab.on_parse()
+            tab.fetched_at = fetched_at
+        else:
+            # Planen ligger inte som minpension-text (t.ex. demo- eller
+            # simulerad plan) — namnet finns bara i den tolkade planen
+            tab.parsed.plan_name = new_name
+            tab._update_tab_text(new_name)
+        self._mark_plans_dirty()
+        return new_name
+
+    def move_tab(self, tab, index: int):
+        """Flytta en flik till given position bland plan-flikarna."""
+        self.tabs.remove(tab)
+        self.tabs.insert(index, tab)
+        self.notebook.insert(index, tab.frame)
+        self._mark_plans_dirty()
+
     def _build_menu(self):
         menubar = tk.Menu(self.root)
         self.file_menu = tk.Menu(

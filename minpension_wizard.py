@@ -449,6 +449,12 @@ class MinpensionWizard:
             btn_row, text='Använd → ersätt aktiv flik',
             command=lambda: self._apply_to_tab(new=False),
         )
+        # Visas bara när planen redan finns i en flik: den gamla döps om
+        # med hämtningsdatum och den nya läggs i en egen flik
+        self.confirm_keep_btn = ttk.Button(
+            btn_row, text='Använd → Behåll den gamla',
+            command=lambda: self._apply_to_tab(new=False, keep_old=True),
+        )
 
         # Avbryt-knapp till höger (alltid synlig)
         self.cancel_btn = ttk.Button(
@@ -469,6 +475,7 @@ class MinpensionWizard:
         # Dölj confirm-knapparna som default
         self.confirm_new_btn.pack_forget()
         self.confirm_replace_btn.pack_forget()
+        self.confirm_keep_btn.pack_forget()
         self.action_btn.pack(side='left')
         # Visa plan-väljaren bara i plan_selection-state, och låt den växa då
         if self.state == 'plan_selection':
@@ -594,9 +601,13 @@ class MinpensionWizard:
                     )
 
             if self._matching_tab is not None:
+                old_name = self.app.old_plan_name_for(self._matching_tab)
                 action_msg = (
-                    f"Planen '{plan_name}' finns redan i en öppen flik. "
-                    "Klicka för att ersätta den."
+                    f"Planen '{plan_name}' finns redan i en öppen flik.\n"
+                    "• Ersätt befintlig: den gamla planen skrivs över.\n"
+                    "• Behåll den gamla: den gamla planen döps om till "
+                    f"'{old_name}' och den nya läggs i en egen flik, så att "
+                    "du kan jämföra dem."
                 )
             elif self._empty_tab_to_reuse is not None:
                 action_msg = (
@@ -614,9 +625,11 @@ class MinpensionWizard:
             self.action_btn.pack_forget()
             self.confirm_new_btn.pack_forget()
             self.confirm_replace_btn.pack_forget()
+            self.confirm_keep_btn.pack_forget()
             if self._matching_tab is not None:
                 self.confirm_replace_btn.config(text='Använd → Ersätt befintlig')
                 self.confirm_replace_btn.pack(side='left')
+                self.confirm_keep_btn.pack(side='left', padx=(6, 0))
             elif self._empty_tab_to_reuse is not None:
                 self.confirm_replace_btn.config(text='Använd → Lägg till i tom flik')
                 self.confirm_replace_btn.pack(side='left')
@@ -1219,11 +1232,19 @@ class MinpensionWizard:
 
         return '\n'.join(lines)
 
-    def _apply_to_tab(self, new: bool):
+    def _apply_to_tab(self, new: bool, keep_old: bool = False):
         text = self.fetched_text
         if not text:
             return
-        if new:
+        matching = getattr(self, '_matching_tab', None)
+        if keep_old and matching is not None and matching in self.app.tabs:
+            # Behåll den gamla planen under nytt namn och lägg den nya i en
+            # egen flik på den gamlas plats (den gamla hamnar direkt efter)
+            position = self.app.tabs.index(matching)
+            self.app.rename_plan_as_old(matching)
+            tab = self.app.add_tab(select=True)
+            self.app.move_tab(tab, position)
+        elif new:
             tab = self.app.add_tab(select=True)
         else:
             # Prioritetsordning för ej-ny: matchande plan-flik → tom flik
