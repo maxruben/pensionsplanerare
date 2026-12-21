@@ -5,18 +5,27 @@ användaren steg-för-steg:
 
 1. Starta Chrome (med remote-debugging-port=9222 + isolerad profil)
 2. Logga in + navigera till plan + expandera detaljer (manuellt)
-3. Hämta data (Selenium attach via DevTools Protocol → body.innerText)
+3. Hämta data (direkt via Chrome DevTools Protocol, se cdp_client.py)
 4. Bekräfta preview + klistra in i ny eller aktiv flik
 
 Endast en knapp är aktiv åt gången enligt aktuellt steg i state-maskinen.
+
+Tidigare användes Selenium, men det kräver chromedriver.exe och
+selenium-manager.exe som Windows Smart App Control blockerar.
 """
 
+import json
 import os
 import socket
 import subprocess
 import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
+
+from cdp_client import (
+    CdpError, CdpPage, activate_page, close_page, connect_best_page,
+    list_pages, new_page,
+)
 
 REMOTE_DEBUG_PORT = 9222
 
@@ -30,7 +39,8 @@ def _app_dir() -> str:
 def find_chrome_path() -> str:
     """Hitta chrome.exe via standardplatser på Windows. Returnerar tom sträng om ej hittad."""
     if sys.platform != 'win32':
-        # Linux/macOS — Selenium hittar Chrome själv när vi launchar via Service
+        # Linux/macOS — stöds inte av startknappen; starta Chrome manuellt
+        # med --remote-debugging-port så återanvänder wizarden sessionen.
         return ''
     candidates = [
         os.path.expandvars(r'%PROGRAMFILES%\Google\Chrome\Application\chrome.exe'),
@@ -56,7 +66,7 @@ def _show_error_copyable(parent, title: str, text: str):
     """Modal felmeddelandedialog där texten är markerbar+kopierbar.
 
     Ersätter messagebox.showerror för wizardens fel — användbart vid
-    Selenium-trace eller långa exception-texter som man vill kopiera till
+    CDP-fel eller långa exception-texter som man vill kopiera till
     en bug-rapport eller felsökning.
     """
     top = tk.Toplevel(parent)
@@ -121,60 +131,25 @@ def _show_error_copyable(parent, title: str, text: str):
     parent.wait_window(top)
 
 
-def _expand_all_details(driver) -> int:
-    """Klicka alla kollapsade rader på minpension.se så detaljerna blir synliga.
+def _expand_all_details(page):
+    """Klicka alla kollapsade kategorirader på minpension.se så detaljerna blir synliga.
 
     minpension.se använder Angular-driven uppvikning utan `aria-expanded`.
-    Klickbara rader är `<div class="table-inner-row table-inner-row--clickable">`
-    och bredvid finns ett `.table-row-content`-div med `height: 0px;
-    visibility: hidden` när kollapsad — använd det som öppen/stängd-signal.
+    Expand-knappen `button.table-cell__button` med aria-label innehållande
+    "Fäll ut" finns ENDAST på kollapsade expanderbara rader. Vi klickar bara
+    kategori-nivån (knappar med högst en `<app-prognos-table-row>`-förfader):
+    efter det syns de enskilda försäkringsraderna med uttagsstart/uttagslängd,
+    vilket är all data parsern behöver. Att expandera enskilda försäkringar
+    avslöjar bara extra detaljer (försäkringsnummer, kapital idag).
 
-    Vi använder Selenium `.click()` (inte JS-click) eftersom Angular ofta
-    ignorerar synthetic events med `isTrusted: false`. Loopar flera varv
-    eftersom inre försäkringsrader bara finns i DOM:en efter att huvudkategorin
-    expanderats.
+    Klicken görs som riktiga musklick via CDP (Angular ignorerar ofta
+    syntetiska JS-klick med `isTrusted: false`), med JS-click som reserv.
+    Returnerar (antal klick, diagnostiklogg).
     """
     import time
-    from selenium.webdriver.common.by import By
-    from selenium.webdriver.common.action_chains import ActionChains
-    from selenium.common.exceptions import (
-        StaleElementReferenceException, ElementNotInteractableException,
-        ElementClickInterceptedException, WebDriverException,
-    )
 
-    def _try_click(driver, row):
-        """Försök klicka raden via flera metoder — returnerar metoden som lyckades."""
-        try:
-            row.click()
-            return 'selenium.click'
-        except (ElementNotInteractableException, ElementClickInterceptedException):
-            pass
-        try:
-            ActionChains(driver).move_to_element(row).click().perform()
-            return 'ActionChains'
-        except WebDriverException:
-            pass
-        try:
-            driver.execute_script("arguments[0].click();", row)
-            return 'js.click'
-        except WebDriverException:
-            pass
-        return None
-
-    # ÄNDRAD STRATEGI: leta direkt efter expand-knapparna istället för rader.
-    # `.table-inner-row.table-inner-row--clickable` matchar flera olika typer
-    # av element (header-rader, etc.) — bara vissa har faktiska expand-knappar.
-    # Knappen `button.table-cell__button` med aria-label innehållande "Fäll ut"
-    # finns ENDAST på kollapsade expanderbara rader.
-
-    total = 0
-    rounds_log = []
-    methods_used = {}  # metod → räknare för diagnostik
-    seen_btn_ids = set()  # undvik dubbel-klick på samma knapp
-
-    # JS-filter: räkna `<app-prognos-table-row>` ancestors.
-    # Kategori-knappar: 1 ancestor. Inre försäkringsknappar: 2+.
-    js_find_category_expand_buttons = r"""
+    # Märk kategori-knapparna med ett index så att vi kan klicka dem en i taget.
+    js_mark_category_expand_buttons = r"""
     function tableRowDepth(el) {
         let depth = 0;
         let cur = el;
@@ -184,17 +159,14 @@ def _expand_all_details(driver) -> int:
         }
         return depth;
     }
+    document.querySelectorAll('[data-pp-expand]').forEach(
+        el => el.removeAttribute('data-pp-expand'));
     const all = document.querySelectorAll(
         'button.table-cell__button[aria-label*="Fäll ut"]'
     );
+    // Ingen fallback — 0 träffar betyder att kategorierna redan är utfällda.
     const filtered = Array.from(all).filter(btn => tableRowDepth(btn) <= 1);
-    // Ingen fallback — om filtret returnerar 0 betyder det att inga
-    // kategori-knappar är kollapsade (kategorierna är redan expanderade från
-    // tidigare hämtning eller manuellt). Vi ska INTE klicka inre knappar
-    // som fallback eftersom deras detaljer inte behövs.
-    const result = filtered;
-    const usedFallback = false;
-    // Diagnostik om första knapparna
+    filtered.forEach((btn, i) => btn.setAttribute('data-pp-expand', String(i)));
     const debug = Array.from(all).slice(0, 3).map((btn, i) => {
         const row = btn.closest('.table-inner-row--clickable');
         const label = row ? row.querySelector('app-prognos-table-row-label') : null;
@@ -204,92 +176,46 @@ def _expand_all_details(driver) -> int:
             labelText: label ? label.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) : '<no-label>',
         };
     });
-    return {
-        buttons: result,
-        totalFound: all.length,
-        afterFilter: filtered.length,
-        usedFallback: usedFallback,
-        debug: debug,
-    };
+    return {totalFound: all.length, afterFilter: filtered.length, debug: debug};
     """
 
-    # Bara ETT varv — kategori-nivåns expansion räcker. Efter expansion finns
-    # individuella försäkringsrader synliga med uttagsstart/uttagslängd, vilket
-    # är all data parsern behöver. Att expandera enskilda försäkringar avslöjar
-    # bara extra detaljer (försäkringsnummer, kapital idag) som inte används.
-    for round_no in range(1):
-        try:
-            res = driver.execute_script(js_find_category_expand_buttons)
-        except WebDriverException:
-            break
-        buttons = res.get('buttons', [])
-        if round_no == 0:
-            rounds_log.append(
-                f'init: {res.get("totalFound", 0)} totala "Fäll ut"-knappar, '
-                f'{res.get("afterFilter", 0)} efter filter'
-                + (' (fallback aktiv)' if res.get('usedFallback') else '')
-            )
-            for d in res.get('debug') or []:
-                rounds_log.append(
-                    f'btn[{d["i"]}]: depth={d["depth"]}, '
-                    f'label="{d["labelText"]}"'
-                )
-        n_found = len(buttons)
-        clicked_this_round = 0
-        for btn in buttons:
-            try:
-                bid = btn.id
-            except Exception:
-                continue
-            if bid in seen_btn_ids:
-                continue
-            try:
-                # Scrolla in centrerat så klick träffar
-                driver.execute_script(
-                    "arguments[0].scrollIntoView({block: 'center'});", btn,
-                )
-                # Hitta klickbara förälder (raden med role="button") — knappen
-                # själv har tabindex=-1 och kan ge ElementNotInteractable
-                clicked = False
-                # Försök först klicka knappen direkt
-                method = _try_click(driver, btn)
-                if method:
-                    clicked = True
-                else:
-                    # Fall tillbaka på row-clicket — leta upp förfaderns roll=button
-                    try:
-                        row = btn.find_element(
-                            By.XPATH,
-                            "./ancestor::div[contains(@class,'table-inner-row--clickable')][1]",
-                        )
-                        method = _try_click(driver, row)
-                        if method:
-                            clicked = True
-                    except Exception:
-                        pass
-                if clicked and method:
-                    seen_btn_ids.add(bid)
-                    methods_used[method] = methods_used.get(method, 0) + 1
-                    clicked_this_round += 1
-                    time.sleep(0.15)
-            except (StaleElementReferenceException,
-                    ElementNotInteractableException,
-                    ElementClickInterceptedException):
-                continue
-            except WebDriverException:
-                continue
+    rounds_log = []
+    methods_used = {}  # metod → räknare för diagnostik
+    try:
+        res = page.execute(js_mark_category_expand_buttons) or {}
+    except CdpError:
+        return 0, ['kunde inte leta expand-knappar']
+    n_found = res.get('afterFilter', 0)
+    rounds_log.append(
+        f'init: {res.get("totalFound", 0)} totala "Fäll ut"-knappar, '
+        f'{n_found} efter filter'
+    )
+    for d in res.get('debug') or []:
         rounds_log.append(
-            f'varv {round_no + 1}: {n_found} expand-knappar, '
-            f'{clicked_this_round} klickade'
+            f'btn[{d["i"]}]: depth={d["depth"]}, label="{d["labelText"]}"'
         )
-        if clicked_this_round == 0:
-            break
-        total += clicked_this_round
-        time.sleep(0.5)  # Vänta på animation + nya knappar
+    clicked = 0
+    for i in range(n_found):
+        try:
+            method = page.click_selector(f'[data-pp-expand="{i}"]')
+            if not method:
+                # Knappen själv saknas/osynlig — klicka den klickbara raden
+                method = page.click_selector(
+                    f'.table-inner-row--clickable:has([data-pp-expand="{i}"])'
+                )
+        except CdpError:
+            continue
+        if method:
+            methods_used[method] = methods_used.get(method, 0) + 1
+            clicked += 1
+            time.sleep(0.15)
+    rounds_log.append(f'varv 1: {n_found} expand-knappar, {clicked} klickade')
     if methods_used:
         methods_summary = ', '.join(f'{k}={v}' for k, v in methods_used.items())
         rounds_log.append(f'metoder: {methods_summary}')
-    return total, rounds_log
+    if clicked:
+        time.sleep(0.5)  # Vänta på animation
+    return clicked, rounds_log
 
 
 class MinpensionWizard:
@@ -309,9 +235,9 @@ class MinpensionWizard:
         self.state = 'start_chrome'
         self.chrome_proc = None  # subprocess.Popen-handle
         self.fetched_text = ''
-        self._driver = None  # cachad Selenium-driver mellan fetch-anrop
+        self._driver = None  # cachad CdpPage (anslutning till en Chrome-flik)
         self._plan_list = None  # plan-namn från "Dina planer"-sidan om scrapad
-        # Chrome-tab-handles när vi använder ny-flik-flödet från plan-listan
+        # Chrome-target-id:n när vi använder ny-flik-flödet från plan-listan
         self._list_tab_handle = None
         self._scrape_tab_handle = None
         self.top = tk.Toplevel(app.root)
@@ -689,12 +615,15 @@ class MinpensionWizard:
         self.action_btn.config(state='disabled')
         self.status_label.config(text='Detekterar sidtyp…')
         self.top.update_idletasks()
+        # Anslut på nytt varje gång användaren säger att hen är klar — då
+        # väljs den flik som visar minpension.se just nu.
+        self._drop_driver()
         driver = self._get_driver()
         if driver is None:
             self.action_btn.config(state='normal')
             return
         try:
-            page_info = driver.execute_script(r"""
+            page_info = driver.execute(r"""
                 // Plan-sida: har Fäll-ut/Fäll-ihop-knappar
                 const btns = document.querySelectorAll(
                     'button.table-cell__button[aria-label]'
@@ -736,7 +665,7 @@ class MinpensionWizard:
             """)
         except Exception as e:
             self.action_btn.config(state='normal')
-            _show_error_copyable(self.top, "Kunde inte detektera sidan", f"Selenium-fel: {e}")
+            _show_error_copyable(self.top, "Kunde inte detektera sidan", f"Chrome-fel: {e}")
             return
 
         page_type = (page_info or {}).get('type', 'unknown')
@@ -756,35 +685,44 @@ class MinpensionWizard:
             self._update_state()
 
     def _get_driver(self):
-        """Hämta cachad Selenium-driver eller skapa ny anslutning.
+        """Hämta cachad CDP-anslutning eller anslut till rätt Chrome-flik.
 
-        Återanvänder driver mellan fetch-anrop — annars tar varje hämtning
-        2-5 sekunder bara på att återansluta till Chrome.
+        Om en scrape-flik är öppen ansluts den, annars den flik som visar
+        minpension.se (eller första fliken).
         """
-        try:
-            from selenium import webdriver
-            from selenium.webdriver.chrome.options import Options
-        except ImportError:
-            _show_error_copyable(self.top, "Selenium saknas", "Selenium är inte installerat. Kör 'pip install selenium>=4.6' "
-                "och försök igen.")
-            return None
         if self._driver is not None:
-            # Verifiera att drivern fortfarande är ansluten
+            # Verifiera att anslutningen fortfarande lever
             try:
-                self._driver.current_url  # billig sanity-check
+                self._driver.current_url()
                 return self._driver
-            except Exception:
-                self._driver = None
-        options = Options()
-        options.add_experimental_option(
-            'debuggerAddress', f'127.0.0.1:{REMOTE_DEBUG_PORT}',
-        )
+            except (CdpError, OSError):
+                self._drop_driver()
         try:
-            self._driver = webdriver.Chrome(options=options)
-        except Exception as e:
-            _show_error_copyable(self.top, "Kunde inte ansluta till Chrome", f"Selenium-fel: {e}")
+            if self._scrape_tab_handle:
+                target = next(
+                    (p for p in list_pages(REMOTE_DEBUG_PORT)
+                     if p['id'] == self._scrape_tab_handle),
+                    None,
+                )
+                if target is None:
+                    raise CdpError('Den öppnade plan-fliken finns inte längre')
+                self._driver = CdpPage(target)
+            else:
+                self._driver = connect_best_page(REMOTE_DEBUG_PORT)
+        except (CdpError, OSError) as e:
+            _show_error_copyable(self.top, "Kunde inte ansluta till Chrome", f"Chrome-fel: {e}")
             return None
         return self._driver
+
+    def _drop_driver(self):
+        """Stäng cachad CDP-anslutning (Chrome och fliken lämnas orörda)."""
+        driver = self._driver
+        self._driver = None
+        if driver is not None:
+            try:
+                driver.close()
+            except Exception:
+                pass
 
     def _populate_plan_listbox(self):
         """Fyll listboxen med (eventuellt filtrerade) planer från self._plan_list.
@@ -864,22 +802,27 @@ class MinpensionWizard:
         self.top.config(cursor='watch')
         self.top.update_idletasks()
         try:
-            # Spara nuvarande flikens handle (plan-listan)
-            self._list_tab_handle = driver.current_window_handle
-            # Öppna ny flik och navigera till plan-LISTAN på den inloggade
-            # subdomänen `mina-sidor.minpension.se` (`www.minpension.se`
-            # är den publika marknadssajten och har inte /planera/-rutterna).
-            # Vi navigerar till listan istället för direkt till en plan
-            # eftersom Angular-SPA:n inte serverar deep links statiskt.
-            driver.switch_to.new_window('tab')
-            driver.get('https://mina-sidor.minpension.se/planera/dina-planer')
-            self._scrape_tab_handle = driver.current_window_handle
-        except Exception as e:
+            # Spara nuvarande flikens id (plan-listan)
+            self._list_tab_handle = driver.target_id
+            # Öppna ny flik med plan-LISTAN på den inloggade subdomänen
+            # `mina-sidor.minpension.se` (`www.minpension.se` är den publika
+            # marknadssajten och har inte /planera/-rutterna). Vi navigerar
+            # till listan istället för direkt till en plan eftersom
+            # Angular-SPA:n inte serverar deep links statiskt.
+            target = new_page(
+                REMOTE_DEBUG_PORT,
+                'https://mina-sidor.minpension.se/planera/dina-planer',
+            )
+            self._drop_driver()
+            self._scrape_tab_handle = target['id']
+            self._driver = CdpPage(target)
+        except (CdpError, OSError) as e:
             self.top.config(cursor='')
             self.action_btn.config(state='normal')
             _show_error_copyable(
-                self.top, "Kunde inte öppna plan", f"Selenium-fel: {e}",
+                self.top, "Kunde inte öppna plan", f"Chrome-fel: {e}",
             )
+            self._close_scrape_tab()
             return
         # Vänta på att plan-listan laddas i nya fliken, sen klicka rätt plan
         self.status_label.config(
@@ -903,48 +846,47 @@ class MinpensionWizard:
             )
             self._close_scrape_tab()
             return
+        # Hitta rätt kort genom att matcha href och märk det för klick
+        driver = None
+        found = False
         try:
-            driver = self._get_driver()
-            from selenium.webdriver.common.by import By
-            cards = driver.find_elements(
-                By.CSS_SELECTOR, 'up-plan-card a.plan-card',
-            )
-        except Exception:
-            cards = []
-        # Hitta rätt kort genom att matcha href
-        target_card = None
-        for card in cards:
+            driver = self._driver
+            if driver is not None:
+                found = bool(driver.execute(f"""
+                    const want = {json.dumps(plan_url or '')};
+                    if (!want) return false;
+                    const cards = document.querySelectorAll('up-plan-card a.plan-card');
+                    for (const a of cards) {{
+                        if ((a.getAttribute('href') || '').endsWith(want)
+                                || (a.href || '').endsWith(want)) {{
+                            a.setAttribute('data-pp-target', '1');
+                            return true;
+                        }}
+                    }}
+                    return false;
+                """))
+        except (CdpError, OSError):
+            found = False
+        if found:
             try:
-                href = card.get_attribute('href') or ''
-            except Exception:
-                continue
-            if plan_url and href.endswith(plan_url):
-                target_card = card
-                break
-        if target_card is not None:
-            from selenium.common.exceptions import (
-                ElementClickInterceptedException,
-                ElementNotInteractableException,
-            )
-            try:
-                driver.execute_script(
-                    "arguments[0].scrollIntoView({block: 'center'});",
-                    target_card,
+                method = driver.click_selector('[data-pp-target="1"]')
+                # Ett riktigt musklick kan träffa ett overlay/banner — kontrollera
+                # strax att sidan börjat byta; annars JS-click som reserv.
+                import time
+                time.sleep(0.4)
+                still_list = driver.execute(
+                    "return !!document.querySelector('[data-pp-target=\"1\"]');"
                 )
-                try:
-                    target_card.click()
-                except (ElementClickInterceptedException,
-                        ElementNotInteractableException):
-                    # Något overlay/banner ligger ovanpå — JS-click bypassar
-                    # pointer-events-blockering
-                    driver.execute_script(
-                        "arguments[0].click();", target_card,
+                if method == 'mouse' and still_list:
+                    driver.execute(
+                        "const a = document.querySelector('[data-pp-target=\"1\"]');"
+                        " if (a) a.click(); return true;"
                     )
-            except Exception as e:
+            except (CdpError, OSError) as e:
                 self.top.config(cursor='')
                 self.action_btn.config(state='normal')
                 _show_error_copyable(
-                    self.top, "Kunde inte klicka plan", f"Selenium-fel: {e}",
+                    self.top, "Kunde inte klicka plan", f"Chrome-fel: {e}",
                 )
                 self._close_scrape_tab()
                 return
@@ -969,8 +911,10 @@ class MinpensionWizard:
             )
             return
         try:
-            driver = self._get_driver()
-            has_plan = driver.execute_script(r"""
+            # Använd befintlig anslutning (scrape-fliken) — _get_driver skulle
+            # visa en feldialog vid varje misslyckat poll-försök.
+            driver = self._driver
+            has_plan = driver.execute(r"""
                 const btns = document.querySelectorAll(
                     'button.table-cell__button[aria-label]'
                 );
@@ -993,7 +937,6 @@ class MinpensionWizard:
     def _fetch_data(self):
         self.action_btn.config(state='disabled')
         self.top.config(cursor='watch')
-        # Första gången tar anslutning några sekunder; därefter omedelbart
         first_connect = self._driver is None
         self.status_label.config(
             text='Ansluter till Chrome…' if first_connect else 'Använder befintlig anslutning…',
@@ -1010,7 +953,7 @@ class MinpensionWizard:
             # antingen "Fäll ut" eller "Fäll ihop"-knappar.
             self.status_label.config(text='Kontrollerar att en plan är öppen…')
             self.top.update_idletasks()
-            has_plan = driver.execute_script(r"""
+            has_plan = driver.execute(r"""
                 const btns = document.querySelectorAll(
                     'button.table-cell__button[aria-label]'
                 );
@@ -1035,7 +978,7 @@ class MinpensionWizard:
             # _expand_all_details hittar inget att klicka på.
             self.status_label.config(text='Kontrollerar detalj-checkboxen…')
             self.top.update_idletasks()
-            checkbox_status = driver.execute_script(r"""
+            checkbox_status = driver.execute(r"""
                 const label = 'Visa detaljer och ändra per pension';
                 const walker = document.createTreeWalker(
                     document.body, NodeFilter.SHOW_TEXT, null, false
@@ -1082,7 +1025,7 @@ class MinpensionWizard:
             # Selection.toString() mimar exakt vad Ctrl+A+Ctrl+C ger —
             # inklusive tab-tecken mellan tabellceller. Detta är vad
             # parsing.py förväntar sig (innerText producerar inga tabs).
-            text = driver.execute_script(r"""
+            text = driver.execute(r"""
                 const sel = window.getSelection();
                 sel.removeAllRanges();
                 const range = document.createRange();
@@ -1095,16 +1038,13 @@ class MinpensionWizard:
         except Exception as e:
             # Driver kan ha tappat anslutning — släpp cachen så nästa försök
             # gör en ny anslutning
-            try:
-                self._driver = None
-            except Exception:
-                pass
+            self._drop_driver()
             self.top.config(cursor='')
             # Re-packa action-knappen (gömdes i fetch-state) så användaren
             # kan trigga retry
             self.action_btn.pack(side='left')
             self.action_btn.config(state='normal', text='Försök igen')
-            _show_error_copyable(self.top, "Kunde inte hämta data", f"Selenium-fel: {e}")
+            _show_error_copyable(self.top, "Kunde inte hämta data", f"Chrome-fel: {e}")
             self._close_scrape_tab()
             return
         self.top.config(cursor='')
@@ -1129,29 +1069,21 @@ class MinpensionWizard:
         """Stäng den nya Chrome-fliken (om öppnad) och växla tillbaka till listan."""
         if not self._scrape_tab_handle:
             return
+        scrape_id = self._scrape_tab_handle
+        self._scrape_tab_handle = None
+        # Anslutningen gäller scrape-fliken — släpp den; nästa _get_driver
+        # ansluter till listfliken igen.
+        if self._driver is not None and self._driver.target_id == scrape_id:
+            self._drop_driver()
         try:
-            driver = self._driver
-            if driver is None:
-                return
-            current = None
+            close_page(REMOTE_DEBUG_PORT, scrape_id)
+        except CdpError:
+            pass
+        if self._list_tab_handle:
             try:
-                current = driver.current_window_handle
-            except Exception:
+                activate_page(REMOTE_DEBUG_PORT, self._list_tab_handle)
+            except CdpError:
                 pass
-            # Växla till scrape-fliken om vi inte redan är där
-            try:
-                driver.switch_to.window(self._scrape_tab_handle)
-                driver.close()
-            except Exception:
-                pass
-            # Växla tillbaka till listan
-            if self._list_tab_handle:
-                try:
-                    driver.switch_to.window(self._list_tab_handle)
-                except Exception:
-                    pass
-        finally:
-            self._scrape_tab_handle = None
 
     @staticmethod
     def _extract_plan_name(text: str) -> str:
@@ -1282,28 +1214,12 @@ class MinpensionWizard:
             self.app._minpension_wizard_geometry = self.top.geometry()
         except tk.TclError:
             pass
-        # Stäng ev. öppen scrape-flik först (innan vi släpper drivern)
+        # Stäng ev. öppen scrape-flik och släpp CDP-anslutningen
+        # (Chrome själv förblir öppen så att sessionen kan återanvändas).
         self._close_scrape_tab()
-        # Selenium's driver.quit() stänger chromedriver-subprocessen (Chrome
-        # själva förblir öppen via remote-debug). quit() blockerar 1-3 sek på
-        # Windows — kör det i bakgrundstråd så wizard-fönstret stängs direkt.
-        driver = self._driver
-        self._driver = None
-        if driver is not None:
-            import threading
-            threading.Thread(
-                target=self._safe_quit_driver, args=(driver,), daemon=True,
-            ).start()
+        self._drop_driver()
         try:
             self.top.destroy()
         except tk.TclError:
             pass
         self.app._minpension_wizard = None
-
-    @staticmethod
-    def _safe_quit_driver(driver):
-        """Försök stänga driver. Körs i bakgrundstråd — fel ignoreras tyst."""
-        try:
-            driver.quit()
-        except Exception:
-            pass

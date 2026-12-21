@@ -24,7 +24,7 @@ python -m pip install -r requirements.txt   # eller install.bat
 python pension_planner.py                    # eller start.bat (pythonw, ingen konsol)
 ```
 
-selenium är valfritt — utan det blir "Hämta från minpension.se" inaktivt.
+Inga beroenden utöver `requirements.txt` behövs för "Hämta från minpension.se".
 Start loggas till `pension_planner_startup.log`, krascher till
 `pension_planner_error.log`.
 
@@ -51,7 +51,11 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
   `Breakpoint`, `ParsedPlan`, `parse_minpension_text`.
 - `minpension_wizard.py` — guidad hämtning: startar Chrome med
   remote-debugging (port 9222, profil i `.chrome_minpension/`), användaren
-  loggar in själv, Selenium läser `body.innerText`.
+  loggar in själv, sedan läses sidans text via `cdp_client.py`.
+- `cdp_client.py` — minimal Chrome DevTools Protocol-klient (HTTP +
+  WebSocket, bara standardbiblioteket). Ersätter Selenium, vars
+  `selenium-manager.exe`/chromedriver blockeras av Windows Smart App
+  Control. Lägg inte tillbaka beroenden som kräver extra `.exe`-filer.
 - `expense_window.py` — utgiftsdetaljer (kategorier × 6 åldersspann).
 - `insurance_income_window.py` — kr/mån före skatt per försäkring.
 - `monthly_detail_window.py` — månadsvis detalj för aktiv flik.

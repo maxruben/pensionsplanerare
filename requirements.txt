@@ -5,6 +5,6 @@ reportlab>=4.0
 matplotlib>=3.7
 pyperclip>=1.8
 Pillow>=9.0
-# Valfri: krävs för 'Hämta från minpension.se' (Chrome remote-debugging-wizard).
-# Appen startar även utan selenium, men menyvalet blir då inaktivt.
-selenium>=4.6
+# 'Hämta från minpension.se' kräver inga extra bibliotek: wizarden pratar
+# direkt med Chrome via DevTools-protokollet (cdp_client.py). Selenium
+# användes tidigare men blockeras av Windows Smart App Control.

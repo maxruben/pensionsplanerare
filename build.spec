@@ -2,15 +2,7 @@
 # Bygg: pyinstaller build.spec
 # Resultat: dist/pension_planner.exe
 
-from PyInstaller.utils.hooks import collect_submodules
-
 block_cipher = None
-
-# Selenium lazy-importerar underliggande drivrutiner via strängar (ex.
-# selenium.webdriver.chrome.webdriver) som PyInstaller inte hittar via
-# statisk analys. collect_submodules('selenium') tar med alla dess
-# submoduler så minpension-wizarden fungerar i .exe:n.
-_selenium_submodules = collect_submodules('selenium')
 
 a = Analysis(
     ['pension_planner.py'],
@@ -21,10 +13,11 @@ a = Analysis(
         'parsing',
         # Lazy-importerade från knappar/menyer — PyInstaller ser dem inte annars
         'minpension_wizard',
+        'cdp_client',
         'insurance_income_window',
         'monthly_detail_window',
         'expense_window',
-    ] + _selenium_submodules,
+    ],
     hookspath=[],
     runtime_hooks=[],
     excludes=[
