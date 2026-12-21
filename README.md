@@ -41,6 +41,14 @@ uttagslängd, livslångt, riktålder osv.).*
 Om du bara vill prova appen (inte utveckla den) behöver du **inte**
 installera Python eller något annat. Gör så här:
 
+> **Har din dator Smart App Control?** Nyare Windows 11-datorer har ofta
+> funktionen **Smart App Control** påslagen (se **Windows-säkerhet →
+> Appkontroll**). Den blockerar osignerade program, och exe-filen nedan
+> är inte signerad — Windows säger då att *en programkontrollprincip har
+> blockerat filen*, och det finns ingen "Kör ändå"-knapp. Använd i så fall
+> [Installation (från källkod)](#installation-från-källkod) i stället.
+> Den fungerar även med Smart App Control eftersom Python är signerat.
+
 1. Gå till **[Releases](https://github.com/maxruben/pensionsplanerare/releases/latest)**
 2. Under **Assets** — ladda ner `pensionsplanerare.zip` (~50 MB)
 3. Högerklicka zip-filen → **Extract All...** → välj var du vill packa upp
@@ -61,18 +69,32 @@ undviker detta men fungerar exakt likadant.*
 
 ## Installation (från källkod)
 
-Denna väg kräver Python och är för dig som vill titta i eller ändra koden.
+Denna väg kräver Python och är för dig som vill titta i eller ändra
+koden — eller som inte kan köra exe-filen, t.ex. för att datorn har
+Smart App Control påslaget.
 
 1. **Installera Python 3.9+** från [python.org](https://www.python.org/downloads/).
    Vid installation: bocka **"Add Python to PATH"** och **"tcl/tk and IDLE"**.
-2. **Ladda ner** koden (git clone eller Download ZIP).
-3. **Installera bibliotek**: dubbelklicka `install.bat`.
+2. **Ladda ner** koden: på [GitHub-sidan](https://github.com/maxruben/pensionsplanerare),
+   klicka **Code → Download ZIP** och packa upp zip-filen (eller använd
+   `git clone`).
+3. **Installera**: dubbelklicka `install.bat`. Den installerar de
+   bibliotek appen behöver och skapar demo-planen `Saved/demo_planer.json`.
 4. **Starta**: dubbelklicka `start.bat` (eller `python pension_planner.py`).
+
+*Om Windows vägrar köra `install.bat` eller `start.bat`:* filer från en
+nedladdad zip märks som hämtade från internet. Högerklicka zip-filen
+**innan** du packar upp den → **Egenskaper** → kryssa i **Avblockera** →
+**OK**, och packa upp igen. Alternativt: öppna en terminal i mappen och
+kör `python -m pip install -r requirements.txt`,
+`python scripts\generate_demo.py` och sedan `python pension_planner.py`.
 
 ## Prova utan att hämta något (demo-plan)
 
 Vill du bara utforska appen? Öppna **Arkiv → Öppna...** och välj
-`Saved/demo_planer.json`. Det ger två färdiga demo-planer med fabricerade
+`Saved/demo_planer.json` (`demo_planer.json` i exe-versionens mapp).
+Kör du från källkoden skapas filen av `install.bat` — eller med
+`python scripts\generate_demo.py`. Det ger två färdiga demo-planer med fabricerade
 siffror (person född 1962-05, sparande 500 000, två olika uttags-strategier)
 så du kan prova alla funktioner utan att först hämta något från minpension.
 

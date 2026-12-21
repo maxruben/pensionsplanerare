@@ -37,6 +37,17 @@ if errorlevel 1 (
     exit /b 1
 )
 
+REM Demo-planen (Saved\demo_planer.json) ingar inte i kallkoden utan
+REM genereras fran templates\demo_settings.json.
+echo.
+echo Skapar demo-planen Saved\demo_planer.json...
+python scripts\generate_demo.py
+if errorlevel 1 (
+    echo.
+    echo VARNING: demo-planen kunde inte skapas. Appen fungerar anda,
+    echo men Saved\demo_planer.json saknas.
+)
+
 echo.
 echo ============================================
 echo Klart! Du kan nu starta appen genom att
