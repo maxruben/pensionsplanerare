@@ -56,6 +56,13 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
   WebSocket, bara standardbiblioteket). Ersätter Selenium, vars
   `selenium-manager.exe`/chromedriver blockeras av Windows Smart App
   Control. Lägg inte tillbaka beroenden som kräver extra `.exe`-filer.
+- Försäkringsnummer: wizarden läser `data-testid="planera-forsakring-<nr>"`
+  och lägger dem i ett block sist i hämtad text (`parsing.format_policy_block`
+  / `split_policy_block`) → `Insurance.policy_id`. Visa bara
+  `policy_short`/`display_name` (fyra sista tecknen) — numren kan innehålla
+  personnummer; aldrig i PDF, testdata eller commits.
+- `fetch_compare.py` — jämför ny hämtning med befintlig flik (på
+  försäkringsnummer, annars namn) och ger varningar i wizardens bekräftelsesteg.
 - `expense_window.py` — utgiftsdetaljer (kategorier × 6 åldersspann).
 - `insurance_income_window.py` — kr/mån före skatt per försäkring.
 - `monthly_detail_window.py` — månadsvis detalj för aktiv flik.

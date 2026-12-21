@@ -13,6 +13,10 @@ class Insurance:
     # Per-brytpunkts kr/mån-belopp före skatt, parallell till ParsedPlan.breakpoints.
     # Tom lista = ingen per-försäkring-data tillgänglig (befintliga paste-flöden).
     amounts_before_tax: list = field(default_factory=list)
+    # Försäkringsnummer från minpension.se (tom sträng = okänt, t.ex. äldre
+    # hämtningar eller manuellt inklistrad text). Visa aldrig hela numret i
+    # UI/PDF — det kan innehålla personnummer (se policy_short).
+    policy_id: str = ''
 
 
 @dataclass
@@ -90,11 +94,80 @@ def extract_age_info(age_str, date_str):
     return None, None
 
 
+# ---- Försäkringsnummer ----------------------------------------------------
+#
+# minpension.se visar inte försäkringsnumren som text, men wizarden läser dem
+# ur sidans kod (data-testid på varje försäkringsrad i prognostabellen) och
+# lägger dem i ett block sist i den hämtade texten. Då följer de med överallt
+# där texten sparas/öppnas, och äldre hämtningar fungerar som förut.
+
+POLICY_BLOCK_HEADER = '### Försäkringsnummer (hämtade av Pensionsplaneraren) ###'
+_POLICY_LINE_PREFIX = 'Försäkringsnummer\t'
+
+
+def format_policy_block(pairs) -> str:
+    """Bygg blocket som läggs sist i hämtad text. pairs: [(namn, nummer), …]
+    i den ordning försäkringarna visas på minpension.se."""
+    lines = ['', '', POLICY_BLOCK_HEADER]
+    for name, pid in pairs:
+        name = ' '.join(str(name).split())
+        pid = ' '.join(str(pid).split())
+        if name and pid:
+            lines.append(f'{_POLICY_LINE_PREFIX}{name}\t{pid}')
+    return '\n'.join(lines) + '\n'
+
+
+def split_policy_block(text: str):
+    """Dela upp text i (sidtext utan block, [(namn, nummer), …])."""
+    idx = text.find(POLICY_BLOCK_HEADER)
+    if idx < 0:
+        return text, []
+    pairs = []
+    for line in text[idx + len(POLICY_BLOCK_HEADER):].splitlines():
+        line = line.replace('\r', '')
+        if line.startswith(_POLICY_LINE_PREFIX):
+            parts = line.split('\t')
+            if len(parts) >= 3 and parts[1].strip() and parts[2].strip():
+                pairs.append((parts[1].strip(), parts[2].strip()))
+    return text[:idx], pairs
+
+
+def policy_short(policy_id: str) -> str:
+    """Kort, säker visning av ett försäkringsnummer: bara de fyra sista
+    tecknen ('…3000'). Hela numret visas aldrig — Alectas nummer innehåller
+    t.ex. personnumret."""
+    pid = (policy_id or '').strip()
+    if not pid:
+        return ''
+    return '…' + pid[-4:]
+
+
+def display_name(ins) -> str:
+    """Försäkringens namn för visning, med kort försäkringsnummer om känt:
+    'AMF - ITPK #3 (…3000)'."""
+    short = policy_short(getattr(ins, 'policy_id', ''))
+    return f'{ins.name} ({short})' if short else ins.name
+
+
+def _assign_policy_ids(insurances: list, pairs: list) -> None:
+    """Koppla försäkringsnummer till försäkringar. Försäkringar med samma
+    namn matchas i den ordning de visas (uttagstabellen och prognostabellen
+    på minpension.se har samma ordning)."""
+    queues = {}
+    for name, pid in pairs:
+        queues.setdefault(_normalize_name(name), []).append(pid)
+    for ins in insurances:
+        q = queues.get(_normalize_name(ins.name))
+        if q:
+            ins.policy_id = q.pop(0)
+
+
 def parse_minpension_text(text: str) -> ParsedPlan:
     """Parse text copied from minpension.se into a ParsedPlan."""
     result = ParsedPlan()
     if not text:
         return result
+    text, policy_pairs = split_policy_block(text)
 
     lines = [l.replace('\r', '').strip() for l in text.strip().split('\n')]
 
@@ -227,6 +300,10 @@ def parse_minpension_text(text: str) -> ParsedPlan:
 
     # Per-försäkring-belopp (om data är hämtad via minpension-scraper-wizarden)
     _parse_per_insurance_amounts(lines, len(result.breakpoints), result.insurances)
+
+    # Försäkringsnummer (om hämtade via wizarden) — matchas på rå-namn
+    if policy_pairs:
+        _assign_policy_ids(result.insurances, policy_pairs)
 
     # Disambiguera försäkringar med samma namn: lägg till "#N"-suffix när
     # samma namn förekommer flera gånger (t.ex. 4 st "AMF - ITPK" → #1..#4).

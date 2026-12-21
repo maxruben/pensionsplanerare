@@ -168,6 +168,17 @@ rätt sida i Chrome och försöka igen.
 > flikar eller inloggningar i din primära Chrome. Profilmappen är
 > lokal och skickas inte någonstans.
 
+> **Försäkringsnummer:** Med Alternativ A hämtas också försäkringsnumren.
+> De visas förkortade (bara de fyra sista tecknen, t.ex.
+> `AMF - ITPK #3 (…3000)`) i försäkringslistan och i Inkomst per
+> försäkring — hela numret visas aldrig och kommer inte med i PDF:en,
+> eftersom vissa nummer innehåller personnumret. Har du flera försäkringar
+> med samma namn numreras de `#1`, `#2` … i den ordning minpension.se
+> visar dem, och den ordningen kan ändras. När du hämtar en plan som redan
+> finns i en flik jämförs försäkringarna därför på försäkringsnummer, och
+> wizarden varnar om någon bytt plats, fått ändrad uttagstid eller kraftigt
+> ändrat belopp. Manuellt inklistrade planer saknar försäkringsnummer.
+
 **Alternativ B — manuellt:**
 - Logga in på minpension.se, öppna en uttagsplan
 - Expandera raderna **Privat pension**, **Tjänstepension** och **Allmän

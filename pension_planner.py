@@ -125,7 +125,9 @@ from reportlab.platypus import (
     Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
-from parsing import Breakpoint, Insurance, ParsedPlan, parse_minpension_text
+from parsing import (
+    Breakpoint, Insurance, ParsedPlan, display_name, parse_minpension_text,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +469,7 @@ def _parsed_plan_to_dict(p):
                 'start': list(ins.start) if ins.start else None,
                 'duration': list(ins.duration) if ins.duration else None,
                 'amounts_before_tax': list(ins.amounts_before_tax),
+                'policy_id': ins.policy_id,
             }
             for ins in p.insurances
         ],
@@ -494,6 +497,7 @@ def _dict_to_parsed_plan(d):
                 start=tuple(i['start']) if i.get('start') else None,
                 duration=tuple(i['duration']) if i.get('duration') else None,
                 amounts_before_tax=list(i.get('amounts_before_tax') or []),
+                policy_id=i.get('policy_id') or '',
             )
             for i in d.get('insurances', [])
         ],
@@ -2221,7 +2225,8 @@ class PlanTab:
                 if ins.duration else 'Livsvarigt'
             )
             self.ins_tree.insert(
-                '', 'end', text=' ' + ins.name, image=dot, tags=(bg_tag,),
+                '', 'end', text=' ' + display_name(ins), image=dot,
+                tags=(bg_tag,),
             )
             self.ins_tree.insert(
                 '', 'end', text=f'        {start}, {dur}',

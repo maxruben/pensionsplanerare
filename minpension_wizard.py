@@ -138,9 +138,9 @@ def _expand_all_details(page):
     Expand-knappen `button.table-cell__button` med aria-label innehållande
     "Fäll ut" finns ENDAST på kollapsade expanderbara rader. Vi klickar bara
     kategori-nivån (knappar med högst en `<app-prognos-table-row>`-förfader):
-    efter det syns de enskilda försäkringsraderna med uttagsstart/uttagslängd,
-    vilket är all data parsern behöver. Att expandera enskilda försäkringar
-    avslöjar bara extra detaljer (försäkringsnummer, kapital idag).
+    efter det syns de enskilda försäkringsraderna med belopp per försäkring
+    och (i sidans kod) deras försäkringsnummer. Försäkringsraderna har inga
+    egna "Fäll ut"-knappar.
 
     Klicken görs som riktiga musklick via CDP (Angular ignorerar ofta
     syntetiska JS-klick med `isTrusted: false`), med JS-click som reserv.
@@ -194,22 +194,58 @@ def _expand_all_details(page):
         rounds_log.append(
             f'btn[{d["i"]}]: depth={d["depth"]}, label="{d["labelText"]}"'
         )
+    def _is_expanded(i):
+        """True när knappen inte längre är 'Fäll ut' (raden har fällts ut)."""
+        return bool(page.execute(f"""
+            const b = document.querySelector('[data-pp-expand="{i}"]');
+            return !b || !(b.getAttribute('aria-label') || '').includes('Fäll ut');
+        """))
+
+    def _wait_expanded(i, timeout=1.5):
+        end = time.time() + timeout
+        while time.time() < end:
+            if _is_expanded(i):
+                return True
+            time.sleep(0.1)
+        return False
+
+    # Ett klick träffar ibland fel om sidan fortfarande rör sig efter
+    # föregående utfällning (animation) — vänta därför tills varje rad
+    # verkligen är utfälld, och försök igen annars.
     clicked = 0
+    failed = 0
     for i in range(n_found):
-        try:
-            method = page.click_selector(f'[data-pp-expand="{i}"]')
-            if not method:
-                # Knappen själv saknas/osynlig — klicka den klickbara raden
-                method = page.click_selector(
-                    f'.table-inner-row--clickable:has([data-pp-expand="{i}"])'
-                )
-        except CdpError:
-            continue
-        if method:
-            methods_used[method] = methods_used.get(method, 0) + 1
+        done = False
+        for attempt in ('mouse', 'mouse', 'js.click'):
+            try:
+                if attempt == 'js.click':
+                    page.execute(
+                        f"const b = document.querySelector('[data-pp-expand=\"{i}\"]');"
+                        " if (b) b.click(); return true;"
+                    )
+                    method = 'js.click'
+                else:
+                    method = page.click_selector(f'[data-pp-expand="{i}"]')
+                    if not method:
+                        # Knappen saknar yta — klicka den klickbara raden
+                        method = page.click_selector(
+                            f'.table-inner-row--clickable:has([data-pp-expand="{i}"])'
+                        )
+                if method and _wait_expanded(i):
+                    methods_used[method] = methods_used.get(method, 0) + 1
+                    done = True
+                    break
+            except CdpError:
+                pass
+            time.sleep(0.3)
+        if done:
             clicked += 1
-            time.sleep(0.15)
-    rounds_log.append(f'varv 1: {n_found} expand-knappar, {clicked} klickade')
+        else:
+            failed += 1
+    rounds_log.append(
+        f'varv 1: {n_found} expand-knappar, {clicked} utfällda'
+        + (f', {failed} misslyckades' if failed else '')
+    )
     if methods_used:
         methods_summary = ', '.join(f'{k}={v}' for k, v in methods_used.items())
         rounds_log.append(f'metoder: {methods_summary}')
@@ -547,7 +583,21 @@ class MinpensionWizard:
                 )
 
             summary = self._format_plan_summary(parsed, n, expanded)
-            self._set_instructions(f"{summary}\n\n{action_msg}")
+            diff_msg = ''
+            if self._matching_tab is not None and parsed is not None:
+                try:
+                    from fetch_compare import compare_fetches
+                    diffs = compare_fetches(self._matching_tab.parsed, parsed)
+                except Exception:
+                    diffs = []
+                if diffs:
+                    when = self._matching_tab.fetched_at
+                    head = (
+                        f"⚠ Ändringar jämfört med planen i fliken"
+                        + (f" (hämtad {when})" if when else '') + ":"
+                    )
+                    diff_msg = head + '\n' + '\n'.join(f'  • {d}' for d in diffs) + '\n\n'
+            self._set_instructions(f"{summary}\n\n{diff_msg}{action_msg}")
             self.action_btn.pack_forget()
             self.confirm_new_btn.pack_forget()
             self.confirm_replace_btn.pack_forget()
@@ -1035,6 +1085,26 @@ class MinpensionWizard:
                 sel.removeAllRanges();
                 return t;
             """) or ''
+            # Försäkringsnummer syns inte som text, men varje försäkringsrad i
+            # prognostabellen har data-testid="planera-forsakring-<nummer>"
+            # (finns när kategorierna är utfällda). Läggs som ett block sist
+            # i texten — se parsing.format_policy_block.
+            policy_pairs = driver.execute(r"""
+                const pre = 'planera-forsakring-';
+                return Array.from(document.querySelectorAll(
+                    'app-prognos-table-row[data-testid^="' + pre + '"]'
+                )).map(r => {
+                    const lbl = r.querySelector('app-prognos-table-row-label');
+                    const name = lbl
+                        ? (lbl.getAttribute('title') || lbl.textContent).replace(/\s+/g, ' ').trim()
+                        : '';
+                    return [name, r.getAttribute('data-testid').slice(pre.length)];
+                }).filter(p => p[0] && p[1]);
+            """) or []
+            self._policy_count = len(policy_pairs)
+            if text and policy_pairs:
+                from parsing import format_policy_block
+                text = text.rstrip('\n') + format_policy_block(policy_pairs)
         except Exception as e:
             # Driver kan ha tappat anslutning — släpp cachen så nästa försök
             # gör en ny anslutning
@@ -1148,14 +1218,21 @@ class MinpensionWizard:
                     f"Inkomst per försäkring: delvis ({n_with}/{n_total})"
                 )
 
+            n_ids = sum(1 for ins in parsed.insurances if ins.policy_id)
+            lines.append(
+                f"Försäkringsnummer: inlästa ({n_ids}/{n_total})" if n_ids
+                else "Försäkringsnummer: saknas"
+            )
+
             lines.append('')
             lines.append(f"Försäkringar ({n_total}):")
+            from parsing import display_name
             name_w = min(
-                max((len(ins.name) for ins in parsed.insurances), default=20),
-                40,
+                max((len(display_name(ins)) for ins in parsed.insurances), default=20),
+                48,
             )
             for ins in parsed.insurances:
-                nm = ins.name
+                nm = display_name(ins)
                 if len(nm) > name_w:
                     nm = nm[: name_w - 1] + '…'
                 start_s = fmt_ym(ins.start)

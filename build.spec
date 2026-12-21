@@ -14,6 +14,7 @@ a = Analysis(
         # Lazy-importerade från knappar/menyer — PyInstaller ser dem inte annars
         'minpension_wizard',
         'cdp_client',
+        'fetch_compare',
         'insurance_income_window',
         'monthly_detail_window',
         'expense_window',

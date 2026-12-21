@@ -13,6 +13,8 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.ticker import MultipleLocator
 
+from parsing import display_name
+
 # Import lokala helpers från pension_planner — undvik cirkulär import med late binding
 def _imports():
     from pension_planner import INSURANCE_COLORS, _make_dot_image, fmt_kr
@@ -445,11 +447,11 @@ class InsuranceIncomeWindow:
                     after_values.append('–')
             tag = 'row_a' if i % 2 == 0 else 'row_b'
             self.before_tree.insert(
-                '', 'end', text=' ' + ins.name, image=dot_b,
+                '', 'end', text=' ' + display_name(ins), image=dot_b,
                 values=before_values, tags=(tag,),
             )
             self.after_tree.insert(
-                '', 'end', text=' ' + ins.name, image=dot_a,
+                '', 'end', text=' ' + display_name(ins), image=dot_a,
                 values=after_values, tags=(tag,),
             )
             # Spara kumulativa data för tooltipen. Använd PRE-collapse data
@@ -790,7 +792,7 @@ class InsuranceIncomeWindow:
                 dur_s = f'{dy} år'
                 if dm:
                     dur_s += f' {dm} mån'
-            ins_txt = f'\n{ins.name}\nStart: {start_s}   Längd: {dur_s}'
+            ins_txt = f'\n{display_name(ins)}\nStart: {start_s}   Längd: {dur_s}'
             # Status vid muspekar-datumet
             status = self._insurance_status_at(ins, yr, month)
             if status:
