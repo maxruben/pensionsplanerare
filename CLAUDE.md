@@ -77,6 +77,8 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
 
 - Version = `v{VERSION_MAJOR}.<antal commits + VERSION_COUNT_OFFSET>.0`,
   konstanterna finns i `pension_planner.py`. Vid .py-körning frågas git.
+  Utan git (källkod nedladdad som zip från GitHub) visas commit-id/datum från
+  `archive_version.py`, som git fyller i via `export-subst` (`.gitattributes`).
 - Före exe-bygge: `python bump_version.py` (uppdaterar FALLBACK_*-värdena).
 - `python build.py` — genererar demo, kör PyInstaller (`build.spec`,
   onedir) och skapar `dist/pensionsplanerare.zip` för GitHub Release.

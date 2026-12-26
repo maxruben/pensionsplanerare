@@ -23,8 +23,7 @@ uttagslängd, livslångt, riktålder osv.).*
 > korrekta utbetalningsnivåer innan du fattar beslut.
 
 ## Innehåll
-- [För testare — snabbstart utan Python](#för-testare--snabbstart-utan-python)
-- [Installation (från källkod)](#installation-från-källkod)
+- [Installation](#installation)
 - [Prova utan att hämta något (demo-plan)](#prova-utan-att-hämta-något-demo-plan)
 - [Kom igång — grundflöde](#kom-igång--grundflöde)
 - [Utgiftsdetaljer](#utgiftsdetaljer)
@@ -36,65 +35,63 @@ uttagslängd, livslångt, riktålder osv.).*
 
 ---
 
-## För testare — snabbstart utan Python
+## Installation
 
-Om du bara vill prova appen (inte utveckla den) behöver du **inte**
-installera Python eller något annat. Gör så här:
+Appen körs från källkoden med Python. Det fungerar på alla Windows-datorer,
+även med **Smart App Control** påslaget, eftersom Python är signerat.
 
-> **Har din dator Smart App Control?** Nyare Windows 11-datorer har ofta
-> funktionen **Smart App Control** påslagen (se **Windows-säkerhet →
-> Appkontroll**). Den blockerar osignerade program, och exe-filen nedan
-> är inte signerad — Windows säger då att *en programkontrollprincip har
-> blockerat filen*, och det finns ingen "Kör ändå"-knapp. Använd i så fall
-> [Installation (från källkod)](#installation-från-källkod) i stället.
-> Den fungerar även med Smart App Control eftersom Python är signerat.
+1. **Installera Python 3.9 eller senare** från
+   [python.org](https://www.python.org/downloads/). Bocka i
+   **"Add Python to PATH"** och **"tcl/tk and IDLE"** vid installationen.
+2. **Ladda ner koden:** gå till
+   [GitHub-sidan](https://github.com/maxruben/pensionsplanerare), klicka
+   **Code → Download ZIP**.
+3. **Avblockera zip-filen innan du packar upp den:** högerklicka zip-filen →
+   **Egenskaper** → kryssa i **Avblockera** → **OK**. Annars märker Windows
+   alla uppackade filer som hämtade från internet och vägrar köra
+   `install.bat` och `start.bat` när du dubbelklickar på dem.
+4. **Packa upp:** högerklicka zip-filen → **Extrahera alla...** och välj var
+   du vill ha mappen (t.ex. Dokument).
+5. **Installera bibliotek (bara första gången):** dubbelklicka `install.bat`.
+6. **Starta:** dubbelklicka `start.bat`. Vill du ha en genväg på skrivbordet:
+   högerklicka `start.bat` → **Skicka till → Skrivbord (skapa genväg)**.
+7. **Prova med demo-planen:** **Arkiv → Öppna...** → `Saved/demo_planer.json`
+   (se [nästa avsnitt](#prova-utan-att-hämta-något-demo-plan)).
 
-1. Gå till **[Releases](https://github.com/maxruben/pensionsplanerare/releases/latest)**
-2. Under **Assets** — ladda ner `pensionsplanerare.zip` (~50 MB)
-3. Högerklicka zip-filen → **Extract All...** → välj var du vill packa upp
-   (t.ex. Skrivbordet). Du får en mapp `pension_planner/`.
-4. Öppna mappen och dubbelklicka `pension_planner.exe`
-   - Windows säger "Windows protected your PC" (appen är osignerad) →
-     klicka **Mer info → Kör ändå**
-5. I appen: **Arkiv → Öppna...** → välj `demo_planer.json` (som ligger i
-   samma mapp som exe:n)
-6. Utforska! **Hjälp**-menyn i appen har hela denna guide inbyggd
+Har du redan packat upp utan att avblockera? Öppna en terminal i mappen och
+kör `Get-ChildItem -Recurse | Unblock-File` (PowerShell) — sedan fungerar
+dubbelklick. Eller starta direkt från terminalen:
+`python -m pip install -r requirements.txt` och `python pension_planner.py`.
+
+Använder du git går det också bra att klona repot
+(`git clone https://github.com/maxruben/pensionsplanerare.git`) — då
+behövs ingen avblockering. Uppdatera senare med `git pull` (eller ladda ner
+en ny zip) och kör `install.bat` igen om `requirements.txt` ändrats.
 
 Appen kör lokalt på din dator, ingen data skickas någonstans. All
 konfiguration sparas i den `.json`-fil du väljer via **Arkiv → Spara**.
+**Hjälp → Om** visar vilken version du kör.
 
-*Varför en mapp och inte en enda .exe? Windows Defender ger ofta
-false-positive-varning för självpackande Python-exe:er. Mapp-varianten
-undviker detta men fungerar exakt likadant.*
+### Alternativ: färdig exe-version (utan Python)
 
-## Installation (från källkod)
+Under [Releases](https://github.com/maxruben/pensionsplanerare/releases/latest)
+kan det finnas en färdigbyggd version (`pensionsplanerare.zip`, ~45 MB) som
+inte kräver Python. Packa upp den och dubbelklicka `pension_planner.exe`.
 
-Denna väg kräver Python och är för dig som vill titta i eller ändra
-koden — eller som inte kan köra exe-filen, t.ex. för att datorn har
-Smart App Control påslaget.
-
-1. **Installera Python 3.9+** från [python.org](https://www.python.org/downloads/).
-   Vid installation: bocka **"Add Python to PATH"** och **"tcl/tk and IDLE"**.
-2. **Ladda ner** koden: på [GitHub-sidan](https://github.com/maxruben/pensionsplanerare),
-   klicka **Code → Download ZIP** och packa upp zip-filen (eller använd
-   `git clone`).
-3. **Installera**: dubbelklicka `install.bat`. Den installerar de
-   bibliotek appen behöver.
-4. **Starta**: dubbelklicka `start.bat` (eller `python pension_planner.py`).
-
-*Om Windows vägrar köra `install.bat` eller `start.bat`:* filer från en
-nedladdad zip märks som hämtade från internet. Högerklicka zip-filen
-**innan** du packar upp den → **Egenskaper** → kryssa i **Avblockera** →
-**OK**, och packa upp igen. Alternativt: öppna en terminal i mappen och
-kör `python -m pip install -r requirements.txt` och sedan
-`python pension_planner.py`.
+- Exe-filen är **inte signerad**. Windows säger först "Windows protected
+  your PC" → klicka **Mer info → Kör ändå**.
+- Har datorn **Smart App Control** påslaget (**Windows-säkerhet →
+  Appkontroll**) blockeras exe-filen helt — Windows säger att *en
+  programkontrollprincip har blockerat filen*, utan någon "Kör ändå"-knapp.
+  Använd då installationen från källkoden ovan.
+- Releases uppdateras inte lika ofta som källkoden.
 
 ## Prova utan att hämta något (demo-plan)
 
 Vill du bara utforska appen? Öppna **Arkiv → Öppna...** och välj
 `Saved/demo_planer.json` (`demo_planer.json` i exe-versionens mapp).
-Filen följer med både i källkoden och i exe-versionen. Det ger två färdiga demo-planer med fabricerade
-siffror (person född 1962-05, sparande 500 000, två olika uttags-strategier)
+Det ger två färdiga demo-planer med fabricerade siffror (person född
+1962-05, sparande 500 000, två olika uttags-strategier)
 så du kan prova alla funktioner utan att först hämta något från minpension.
 
 Bilder i denna README är också tagna med demo-planen.

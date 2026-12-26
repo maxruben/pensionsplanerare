@@ -1,0 +1,3 @@
+# GitHub "Download ZIP" / git archive: fyll i commit-id och datum i
+# archive_version.py (export-subst), så att Hjälp → Om visar vilken kod som körs.
+archive_version.py export-subst

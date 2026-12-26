@@ -68,7 +68,9 @@ FALLBACK_DATE = '2026-11-17'
 def get_app_version():
     """Returnerar (version_str, sha, commit_date, runtime_kind).
 
-    Hämtar från git om möjligt (för .py-körning). Annars fallback (för .exe).
+    Hämtar från git om möjligt (för .py-körning). Saknas git (källkod
+    nedladdad som zip) används commit-id/datum som git skrivit in i
+    archive_version.py via export-subst. .exe använder FALLBACK_*.
     Versionen är v<VERSION_MAJOR>.<antal commits + VERSION_COUNT_OFFSET>.0.
     runtime_kind är 'exe' om appen körs som PyInstaller-bundle, annars 'py'.
     commit_date är ISO-datum (YYYY-MM-DD) för HEAD-committen.
@@ -104,6 +106,17 @@ def get_app_version():
                     runtime_kind)
         except Exception:
             pass
+        # Ingen git — källkod nedladdad som zip från GitHub? Då har git
+        # skrivit in commit-id och datum via export-subst.
+        try:
+            from archive_version import archive_info
+            info = archive_info()
+        except Exception:
+            info = None
+        if info:
+            sha, commit_date = info
+            return (f'(källkod {sha})', sha, commit_date, 'py-zip')
+        return ('(okänd version)', FALLBACK_SHA, FALLBACK_DATE, runtime_kind)
     return FALLBACK_VERSION, FALLBACK_SHA, FALLBACK_DATE, runtime_kind
 
 import matplotlib
@@ -9120,6 +9133,7 @@ class PensionPlannerApp:
         runtime_label = {
             'exe': 'Fristående exe',
             'py': 'Python-script',
+            'py-zip': 'Python-script (källkod nedladdad som zip)',
         }.get(runtime_kind, runtime_kind)
         msg = (
             f"Pension Planner {version_str}\n"
