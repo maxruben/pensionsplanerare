@@ -69,7 +69,9 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
 - `plan_to_excel.py`, `table_to_excel*.py` — äldre fristående verktyg
   (urklipp → TSV för Excel).
 - `scripts/generate_demo.py` + `templates/demo_settings.json` — genererar
-  `Saved/demo_planer.json` (fabricerade siffror, ignoreras av git).
+  `Saved/demo_planer.json` (fabricerade siffror, deterministisk). Filen är
+  incheckad så att den finns direkt efter nedladdning; generera om och checka
+  in den om mallen ändras. Övriga filer i `Saved/` ignoreras av git.
 
 ## Bygga och versioner
 

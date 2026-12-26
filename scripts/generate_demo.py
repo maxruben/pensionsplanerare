@@ -7,7 +7,9 @@ Körs av build.py före distribution. Kan också köras manuellt:
 Bygger två planer (2027-01 10 år och 15 år) med fabricerade siffror
 och kombinerar dem med inställningarna i templates/demo_settings.json
 (sparande, tillväxt, utgifter, utgiftskategorier). Utdatafilen är
-ignored av .gitignore — sköts helt av scriptet.
+incheckad i git så att den finns direkt efter nedladdning. Kör
+scriptet och checka in resultatet om templates/demo_settings.json eller
+planerna nedan ändras.
 """
 from __future__ import annotations
 import json

@@ -79,22 +79,21 @@ Smart App Control påslaget.
    klicka **Code → Download ZIP** och packa upp zip-filen (eller använd
    `git clone`).
 3. **Installera**: dubbelklicka `install.bat`. Den installerar de
-   bibliotek appen behöver och skapar demo-planen `Saved/demo_planer.json`.
+   bibliotek appen behöver.
 4. **Starta**: dubbelklicka `start.bat` (eller `python pension_planner.py`).
 
 *Om Windows vägrar köra `install.bat` eller `start.bat`:* filer från en
 nedladdad zip märks som hämtade från internet. Högerklicka zip-filen
 **innan** du packar upp den → **Egenskaper** → kryssa i **Avblockera** →
 **OK**, och packa upp igen. Alternativt: öppna en terminal i mappen och
-kör `python -m pip install -r requirements.txt`,
-`python scripts\generate_demo.py` och sedan `python pension_planner.py`.
+kör `python -m pip install -r requirements.txt` och sedan
+`python pension_planner.py`.
 
 ## Prova utan att hämta något (demo-plan)
 
 Vill du bara utforska appen? Öppna **Arkiv → Öppna...** och välj
 `Saved/demo_planer.json` (`demo_planer.json` i exe-versionens mapp).
-Kör du från källkoden skapas filen av `install.bat` — eller med
-`python scripts\generate_demo.py`. Det ger två färdiga demo-planer med fabricerade
+Filen följer med både i källkoden och i exe-versionen. Det ger två färdiga demo-planer med fabricerade
 siffror (person född 1962-05, sparande 500 000, två olika uttags-strategier)
 så du kan prova alla funktioner utan att först hämta något från minpension.
 

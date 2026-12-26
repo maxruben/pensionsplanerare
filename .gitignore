@@ -5,10 +5,12 @@ installningar.json
 .pension_planner_state.json
 # Undantag: template-inställningarna för demo-genereringen ska trackas
 !templates/*_settings.json
-# Filer i Saved/ ignoreras helt — demo-planen genereras vid build av
-# scripts/generate_demo.py (som hämtar inställningar från
-# templates/demo_settings.json), så den behöver inte trackas här.
+# Filer i Saved/ ignoreras (där hamnar egna sparade planer) — utom
+# demo-planen, som ska finnas direkt efter nedladdning. Den genereras av
+# scripts/generate_demo.py (från templates/demo_settings.json) och är
+# deterministisk, så build.py ger ingen diff om mallen inte ändrats.
 Saved/*.json
+!Saved/demo_planer.json
 Saved/*.log
 Saved/*.tmp
 # Backup-filer överlag (t.ex. Saved/demo_planer.json.bak från restore_demo.py)
