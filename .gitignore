@@ -13,6 +13,9 @@ Saved/*.json
 !Saved/demo_planer.json
 Saved/*.log
 Saved/*.tmp
+# Automatiska säkerhetskopior (backup.py) — var de än hamnar
+Säkerhetskopior/
+*.json.tmp
 # Backup-filer överlag (t.ex. Saved/demo_planer.json.bak från restore_demo.py)
 *.bak
 Plans PDF/

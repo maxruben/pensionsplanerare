@@ -60,6 +60,10 @@ python generate_test_plans.py   # skapar test_plans.json att öppna via Arkiv �
 - `optimizer.py` — optimeraren (`optimize_plan_greedy`, `_score_plan`,
   `_synth_optimized_plan`).
 - `pdf_export.py` — `export_to_pdf` (reportlab).
+- `backup.py` — sparande med säkerhetskopia: förra versionen kopieras till
+  `Säkerhetskopior/` bredvid filen (20 senaste per fil), sedan skrivs filen
+  via temporär fil + `os.replace` (`save_with_backup`). Mappen är
+  gitignorerad — kopiorna innehåller riktiga pensionsdata.
 - `app_common.py` — konstanter (KVAR_LABELS, färger, DEFAULT_BRACKETS …) och
   `STATE_FILE`; använd `app_common.STATE_FILE` så att tester kan peka om den.
 - `ui_common.py` — GUI-hjälpare: dialogplacering/skärmar, `_Tooltip`,

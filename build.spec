@@ -15,6 +15,7 @@ a = Analysis(
         'calc',
         'optimizer',
         'pdf_export',
+        'backup',
         'ui_common',
         'plan_tab',
         'compare_window',

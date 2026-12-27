@@ -14,6 +14,7 @@ import matplotlib
 matplotlib.use('TkAgg')
 
 import app_common
+import backup
 import calc
 from app_common import (
     COLUMN_DESCRIPTIONS, DEFAULT_BRACKETS, KVAR_LABELS, NO_PLAN_TEXT,
@@ -373,6 +374,9 @@ class PensionPlannerApp:
         self.file_menu.add_command(label="Ny", command=self._new_document)
         self.file_menu.add_command(label="Stäng", command=self._close_document)
         self.file_menu.add_command(label="Öppna...", command=self.on_load)
+        self.file_menu.add_command(
+            label="Öppna säkerhetskopia...", command=self.on_open_backup,
+        )
         self.file_menu.add_command(label="Spara", command=self.on_save_quick)
         self.file_menu.add_command(label="Spara som...", command=self.on_save_as)
         self.file_menu.add_separator()
@@ -2976,8 +2980,9 @@ class PensionPlannerApp:
 
     def _save_to(self, filename: str) -> bool:
         try:
-            with open(filename, 'w', encoding='utf-8') as f:
-                json.dump(self._build_save_data(), f, indent=2, ensure_ascii=False)
+            # Förra versionen kopieras till Säkerhetskopior/ och filen skrivs
+            # via en temporär fil, så att den aldrig blir halvskriven.
+            backup.save_with_backup(filename, self._build_save_data())
             self._current_file = filename
             self._remember_state()
             self._settings_dirty = False
@@ -3153,7 +3158,69 @@ class PensionPlannerApp:
         )
         if not filename:
             return
-        self._load_from(filename)
+        if self._load_from(filename):
+            self._after_backup_loaded(filename)
+
+    def on_open_backup(self):
+        """Öppna en säkerhetskopia av nuvarande fil (eller välj fritt)."""
+        if self._settings_dirty or self._plans_dirty:
+            if not self._confirm_unsaved_before_load():
+                return
+        initial_dir = None
+        if self._current_file:
+            folder = backup.backup_dir_for(self._current_file)
+            if os.path.isdir(folder):
+                initial_dir = folder
+            if not backup.list_backups(self._current_file):
+                messagebox.showinfo(
+                    "Säkerhetskopior",
+                    "Det finns inga säkerhetskopior av "
+                    f"{os.path.basename(self._current_file)} ännu.\n\n"
+                    "En kopia av förra versionen sparas automatiskt i mappen "
+                    f"'{backup.BACKUP_DIR_NAME}' bredvid filen varje gång du "
+                    "sparar.",
+                    parent=self.root,
+                )
+                return
+        filename = filedialog.askopenfilename(
+            title='Öppna säkerhetskopia',
+            initialdir=initial_dir,
+            filetypes=[('JSON', '*.json'), ('Alla filer', '*.*')],
+        )
+        if not filename:
+            return
+        if self._load_from(filename):
+            self._after_backup_loaded(filename)
+
+    def _after_backup_loaded(self, filename: str):
+        """Är den öppnade filen en säkerhetskopia: koppla den till
+        originalfilen så att Spara återställer den (nuvarande version av
+        originalet säkerhetskopieras då först)."""
+        original = backup.original_for_backup(filename)
+        if not original:
+            return
+        self._current_file = original
+        when = backup.backup_time(filename)
+        when_txt = when.strftime('%Y-%m-%d %H:%M') if when else '?'
+
+        def mark():
+            # Körs efter _post_load_cleanup, som annars nollställer dirty
+            self._plans_dirty = True
+            self._settings_dirty = True
+            self._update_window_title()
+            self._remember_state()
+            messagebox.showinfo(
+                "Säkerhetskopia öppnad",
+                f"Säkerhetskopian från {when_txt} är öppnad.\n\n"
+                f"Välj Spara för att återställa den till "
+                f"{os.path.basename(original)}. Den nuvarande versionen av "
+                "filen sparas då först som en ny säkerhetskopia, så inget "
+                "går förlorat.\n\n"
+                "Vill du inte återställa: öppna originalfilen igen utan att "
+                "spara.",
+                parent=self.root,
+            )
+        self.root.after_idle(mark)
 
     def _confirm_unsaved_before_load(
         self, discard_label: str = 'Öppna utan att spara',

@@ -564,12 +564,34 @@ approximerade.
 
 Alla planer + inställningar sparas i en JSON-fil via Arkiv-menyn:
 - **Öppna...** — läs in sparad fil
+- **Öppna säkerhetskopia...** — öppna en tidigare version (se nedan)
 - **Spara** — nuvarande fil (frågar om filnamn om ingen är öppen)
 - **Spara som...** — nytt filnamn
 - **Ångra stängning** (Ctrl+Shift+T) — återupprätta senast stängda plan
 
 Sparade planer inkluderar hämtade och genererade (`SIM_FROM_*`,
 `MAN_FROM_*`). Senaste öppnade fil laddas automatiskt vid nästa start.
+
+### Automatiska säkerhetskopior
+Varje gång du sparar över en fil kopieras den förra versionen till mappen
+**Säkerhetskopior** bredvid filen, med datum och tid i namnet:
+
+```
+Saved/2027_planer.json
+Saved/Säkerhetskopior/2027_planer_2026-12-27_153012.json
+```
+
+De 20 senaste kopiorna per fil sparas; äldre tas bort automatiskt. Har
+filen inte ändrats sedan förra kopian görs ingen ny. Själva sparandet
+skrivs först till en temporär fil, så en krasch eller full disk mitt i
+sparandet kan inte förstöra den befintliga filen.
+
+**Återställa en tidigare version:** Arkiv → **Öppna säkerhetskopia...**
+öppnar mappen med kopior av den fil du har öppen. Välj en kopia — den
+öppnas kopplad till originalfilen, och **Spara** återställer den. Den
+version du skriver över sparas då först som en ny säkerhetskopia, så
+inget går förlorat. Vill du bara titta: öppna originalfilen igen utan att
+spara.
 
 ## Tillväxt, tips och begränsningar
 
