@@ -390,7 +390,7 @@ Vy → **Jämför planer...** eller knappen **Jämför planer...** under
 Överlappar Kvar-linjer från flera planer i en graf så du kan se vilken
 som ger bäst resultat.
 
-**Fem flikar:**
+**Sex flikar:**
 
 **Graf** — kvar-linjer överlagrade, hover för värden per plan (visar
 vilken som är högst/lägst för respektive kvar-strategi):
@@ -409,6 +409,22 @@ färgkodning.
 strategi och slutår:
 
 ![Jämför planer — Rankning-fliken med sorterade planer](docs/screenshots/compare_rank.png)
+
+**Brytpunkt & vård** — två tabeller för de valda planerna, med vald
+kvar-strategi (samma val som i Rankning och Mix):
+
+- **Brytpunkter**: för varje par av planer visas vid vilken ålder (och
+  vilket år) den ena planen går om den andra i Kvar, vilken plan som leder
+  vid slutet och hur stor den största ledningen är åt vardera hållet. Typiskt
+  exempel: en plan med kort uttagstid har mer kvar de första decennierna,
+  medan en livsvarig plan går om först högt upp i åldrarna — brytpunkten
+  visar hur gammal du behöver bli för att den livsvariga ska löna sig.
+- **Vårdbuffert**: hur mycket extra per månad (vård, äldreboende,
+  mediciner) varje plan klarar från en vald ålder (standard 85 år) utan att
+  Kvar blir negativt före **Räkna till ålder**. Tillägget räknas i dagens
+  penningvärde ovanpå den aktiva utgiftsuppsättningen, med samma sparande och
+  tillväxt. Tabellen visar också Kvar sista året utan tillägg, och när Kvar
+  tar slut om planen inte ens klarar sig utan tillägg.
 
 **Mix (experimentell)** — hitta bästa kombination av per-försäkrings-configs
 från flera planer i samma familj (t.ex. alla "2027-01"-planer). Visar

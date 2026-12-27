@@ -15,6 +15,7 @@ a = Analysis(
         'minpension_wizard',
         'cdp_client',
         'fetch_compare',
+        'plan_analysis',
         'insurance_income_window',
         'monthly_detail_window',
         'expense_window',

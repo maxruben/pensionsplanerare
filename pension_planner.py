@@ -2667,6 +2667,14 @@ class CompareWindow:
         self._mix_min_year = 2020
         self._mix_max_year = 2100
 
+        # Brytpunkt & vård: ålder då extra vårdkostnad antas börja (sparas i state)
+        saved_care_age = 85
+        try:
+            saved_care_age = int(app._read_state().get('care_from_age', 85))
+        except (ValueError, AttributeError, tk.TclError):
+            saved_care_age = 85
+        self.care_from_age_var = tk.IntVar(value=saved_care_age)
+
         self._build_layout()
         self._lines = []  # alla ritade Line2D
         self._line_meta = []  # parallell lista med dicts {plan_name, k_idx, calc}
@@ -2842,6 +2850,11 @@ class CompareWindow:
         # Flik 3: Rankning — sortera valda planer efter kvar-mått
         self.rank_tab = ttk.Frame(self.right_notebook)
         self.right_notebook.add(self.rank_tab, text='Rankning')
+
+        # Flik: Brytpunkt & vård — när planer går om varandra + vårdbuffert
+        self.analysis_tab = ttk.Frame(self.right_notebook)
+        self.right_notebook.add(self.analysis_tab, text='Brytpunkt & vård')
+        self._build_analysis_tab()
 
         # Flik 4: Mix (EXPERIMENTELL) — mixa försäkrings-uttag från valda planer
         self.mix_tab = ttk.Frame(self.right_notebook)
@@ -4506,10 +4519,232 @@ class CompareWindow:
         note._mix_result = True
         note.pack(fill='x', pady=(6, 0))
 
+    # ---- Brytpunkt & vård ----
+
+    def _build_analysis_tab(self):
+        ctrl = ttk.Frame(self.analysis_tab, padding=(8, 8, 8, 4))
+        ctrl.pack(fill='x')
+        ttk.Label(
+            ctrl, text='Kvar-strategi:', font=('TkDefaultFont', 9, 'bold'),
+        ).grid(row=0, column=0, sticky='w', padx=(0, 6))
+        # Gemensam med Rankning och Mix (self.compare_kvar_var) — trace:n
+        # bygger om rankningen, som i sin tur bygger om den här fliken
+        for i, lbl in enumerate(KVAR_LABELS):
+            ttk.Radiobutton(
+                ctrl, text=lbl, variable=self.compare_kvar_var, value=i,
+            ).grid(row=0, column=1 + i, sticky='w', padx=4)
+        ttk.Label(
+            ctrl, text='Extra vårdkostnad från ålder:',
+            font=('TkDefaultFont', 9, 'bold'),
+        ).grid(row=1, column=0, sticky='w', padx=(0, 6), pady=(6, 0))
+        spin = ttk.Spinbox(
+            ctrl, textvariable=self.care_from_age_var, from_=65, to=105,
+            width=5, command=self._on_care_age_change,
+        )
+        spin.grid(row=1, column=1, sticky='w', pady=(6, 0))
+        spin.bind('<Return>', lambda e: self._on_care_age_change())
+        spin.bind('<FocusOut>', lambda e: self._on_care_age_change())
+
+        body = ttk.Frame(self.analysis_tab, padding=(8, 4, 8, 8))
+        body.pack(fill='both', expand=True)
+
+        ttk.Label(
+            body, text='Brytpunkter — när går en plan om en annan?',
+            font=('TkDefaultFont', 10, 'bold'),
+        ).pack(anchor='w')
+        cols = ('a', 'b', 'cross', 'end', 'lead_a', 'lead_b')
+        self.cross_tree = ttk.Treeview(
+            body, columns=cols, show='headings', height=6,
+        )
+        for c, txt, w, anchor in (
+            ('a', 'Plan A', 170, 'w'), ('b', 'Plan B', 170, 'w'),
+            ('cross', 'Brytpunkter', 330, 'w'),
+            ('end', 'Leder vid slutet', 150, 'w'),
+            ('lead_a', 'Störst ledning A', 160, 'e'),
+            ('lead_b', 'Störst ledning B', 160, 'e'),
+        ):
+            self.cross_tree.heading(c, text=txt)
+            self.cross_tree.column(c, width=w, minwidth=60, anchor=anchor)
+        self.cross_tree.tag_configure('row_b', background='#f5f5f5')
+        self.cross_tree.pack(fill='x', pady=(4, 2))
+        ttk.Label(
+            body,
+            text=('Brytpunkt = året då den andra planen får mer kvar och '
+                  'behåller ledningen tills nästa brytpunkt. Störst ledning = '
+                  'hur mycket mer planen som mest har kvar (och vid vilken ålder).'),
+            font=('TkDefaultFont', 9), foreground='#666',
+            wraplength=1000, justify='left',
+        ).pack(anchor='w', pady=(0, 12))
+
+        self.care_title = ttk.Label(
+            body, text='Vårdbuffert', font=('TkDefaultFont', 10, 'bold'),
+        )
+        self.care_title.pack(anchor='w')
+        cols = ('plan', 'extra', 'kvar_end', 'runs_out')
+        self.care_tree = ttk.Treeview(
+            body, columns=cols, show='headings', height=6,
+        )
+        for c, txt, w, anchor in (
+            ('plan', 'Plan', 220, 'w'),
+            ('extra', 'Klarar extra kostnad', 220, 'e'),
+            ('kvar_end', 'Kvar sista året (utan extra)', 220, 'e'),
+            ('runs_out', 'Kvar tar slut (utan extra)', 220, 'w'),
+        ):
+            self.care_tree.heading(c, text=txt)
+            self.care_tree.column(c, width=w, minwidth=60, anchor=anchor)
+        self.care_tree.tag_configure('row_b', background='#f5f5f5')
+        self.care_tree.tag_configure('best', background='#e0f0d0')
+        self.care_tree.pack(fill='x', pady=(4, 2))
+        self.care_info = ttk.Label(
+            body, text='', font=('TkDefaultFont', 9), foreground='#666',
+            wraplength=1000, justify='left',
+        )
+        self.care_info.pack(anchor='w')
+
+    def _on_care_age_change(self):
+        try:
+            age = int(self.care_from_age_var.get())
+        except (ValueError, tk.TclError):
+            return
+        age = max(65, min(105, age))
+        if age != self.care_from_age_var.get():
+            self.care_from_age_var.set(age)
+        try:
+            state = self.app._read_state()
+            state['care_from_age'] = age
+            import json as _json
+            with open(STATE_FILE, 'w', encoding='utf-8') as f:
+                _json.dump(state, f, indent=2, ensure_ascii=False)
+        except (ValueError, tk.TclError, OSError):
+            pass
+        self._rebuild_analysis()
+
+    def _rebuild_analysis(self):
+        """Fyll Brytpunkt & vård-fliken för valda planer."""
+        from plan_analysis import KVAR_ATTRS, care_buffer, crossovers
+        if not hasattr(self, 'cross_tree'):
+            return
+        self.cross_tree.delete(*self.cross_tree.get_children())
+        self.care_tree.delete(*self.care_tree.get_children())
+        try:
+            kvar_idx = int(self.compare_kvar_var.get())
+        except (ValueError, tk.TclError):
+            kvar_idx = 1
+        kvar_attr = KVAR_ATTRS[kvar_idx]
+        try:
+            from_age = int(self.care_from_age_var.get())
+        except (ValueError, tk.TclError):
+            from_age = 85
+
+        tab_by_name = {
+            t.parsed.plan_name: t for t in self.app.tabs
+            if t.parsed and t.parsed.plan_name
+        }
+        selected = [
+            (name, tab_by_name[name]) for name, var in self.plan_vars.items()
+            if var.get() and name in tab_by_name
+            and tab_by_name[name].calc and tab_by_name[name].calc.yearly
+        ]
+
+        def lead_txt(lead):
+            if lead is None:
+                return '—'
+            amount, _year, age = lead
+            return f'+{fmt_kr(amount)} kr ({age} år)'
+
+        row = 0
+        for i in range(len(selected)):
+            for j in range(i + 1, len(selected)):
+                (na, ta), (nb, tb) = selected[i], selected[j]
+                r = crossovers(ta.calc, tb.calc, kvar_attr)
+                names = {'a': na, 'b': nb}
+                if r['crossings']:
+                    cross = '; '.join(
+                        f'{age} år ({year}): {names[who]} går om'
+                        for year, age, who in r['crossings']
+                    )
+                elif r['last_leader']:
+                    cross = 'Ingen — samma plan leder hela tiden'
+                else:
+                    cross = 'Lika'
+                end = names.get(r['last_leader'], 'Lika')
+                self.cross_tree.insert('', 'end', values=(
+                    na, nb, cross, end,
+                    lead_txt(r['max_lead_a']), lead_txt(r['max_lead_b']),
+                ), tags=('row_b',) if row % 2 else ())
+                row += 1
+        if len(selected) < 2:
+            self.cross_tree.insert('', 'end', values=(
+                'Välj minst två planer', '', '', '', '', '',
+            ))
+
+        # Vårdbuffert
+        sparande = self.app.get_sparande()
+        brackets = self.app.get_brackets()
+        growth_pct = self.app.get_growth_pct()
+        growth_mode = self.app.get_growth_mode()
+        end_age = self.app.get_end_age()
+        self.care_title.config(
+            text=f'Vårdbuffert — hur mycket extra per månad från {from_age} '
+                 f'år klarar planen?',
+        )
+        if sparande is None or not brackets:
+            self.care_info.config(text='Ange sparande och utgifter i huvudfönstret.')
+            return
+        results = []
+        for name, tab in selected:
+            def calc_fn(b, _parsed=tab.parsed):
+                return calculate_plan(
+                    _parsed, sparande, b,
+                    growth_pct=growth_pct, growth_mode=growth_mode,
+                )
+            try:
+                res = care_buffer(calc_fn, brackets, from_age, kvar_attr)
+            except Exception:
+                continue
+            results.append((name, res))
+        best = max(
+            (res['extra'] for _, res in results if res['extra'] is not None),
+            default=None,
+        )
+        for k, (name, res) in enumerate(results):
+            if res['extra'] is None:
+                extra = 'Räcker inte ens utan extra'
+            elif res['capped']:
+                extra = f'minst {fmt_kr(res["extra"])} kr/mån'
+            else:
+                extra = f'{fmt_kr(res["extra"])} kr/mån'
+            runs_out = (
+                f'{res["runs_out_at"][0]} ({res["runs_out_at"][1]} år)'
+                if res['runs_out_at'] else 'Räcker hela perioden'
+            )
+            kvar_end = (
+                f'{fmt_kr(res["kvar_end"])} kr' if res['kvar_end'] is not None else '—'
+            )
+            tag = ('best',) if (best and res['extra'] == best and len(results) > 1) \
+                else (('row_b',) if k % 2 else ())
+            self.care_tree.insert(
+                '', 'end', values=(name, extra, kvar_end, runs_out), tags=tag,
+            )
+        self.care_info.config(text=(
+            f'Klarar extra kostnad = största tillägg till månadsutgifterna från '
+            f'{from_age} års ålder som gör att Kvar ({KVAR_LABELS[kvar_idx]}) '
+            f'aldrig blir negativt fram till {end_age} år ("Räkna till ålder"). '
+            'Räknat i dagens penningvärde, ovanpå den aktiva utgiftsuppsättningen '
+            'i huvudfönstret och med samma sparande och tillväxt. Avrundat '
+            'nedåt till hundratal. Grön rad = störst buffert.'
+        ))
+
     def _rebuild_ranking(self):
         """Rankning-tabell: sortera valda planer efter valt kvar-mått.
         Metrikerna klämmas mot valt slutår (Spinbox). Ingen approximation —
         bara verkliga siffror från redan beräknade planer."""
+        # Brytpunkt & vård beror på samma val (planer, kvar-strategi) och
+        # byggs därför om här, så att den hålls i synk överallt.
+        try:
+            self._rebuild_analysis()
+        except tk.TclError:
+            pass
         for w in self.rank_body.winfo_children():
             w.destroy()
 

@@ -63,6 +63,9 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
   personnummer; aldrig i PDF, testdata eller commits.
 - `fetch_compare.py` — jämför ny hämtning med befintlig flik (på
   försäkringsnummer, annars namn) och ger varningar i wizardens bekräftelsesteg.
+- `plan_analysis.py` — ren beräkning för Jämför-fliken "Brytpunkt & vård":
+  `crossovers` (när en plans Kvar går om en annans) och `care_buffer`
+  (största extra kr/mån från en ålder utan att Kvar blir negativt).
 - `expense_window.py` — utgiftsdetaljer (kategorier × 6 åldersspann).
 - `insurance_income_window.py` — kr/mån före skatt per försäkring.
 - `monthly_detail_window.py` — månadsvis detalj för aktiv flik.
