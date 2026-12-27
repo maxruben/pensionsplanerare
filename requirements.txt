@@ -1,7 +1,10 @@
 # Kräver Python 3.9 eller senare (matplotlib 3.7 + reportlab 4 har 3.9 som golv;
 # rekommenderat: 3.11+ för bättre startup-prestanda). tkinter ingår i CPython
 # standard-installern på Windows — bocka 'tcl/tk' vid Python-install.
-reportlab>=4.0
+# reportlab 5 kräver Python 3.10+ (men installeras ändå på 3.9 och vägrar
+# sedan starta) — håll 3.9 på 4.x.
+reportlab>=4.0,<5; python_version < "3.10"
+reportlab>=4.0; python_version >= "3.10"
 matplotlib>=3.7
 pyperclip>=1.8
 Pillow>=9.0
