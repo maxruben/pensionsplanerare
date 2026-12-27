@@ -9,9 +9,11 @@ import tkinter as tk
 from tkinter import ttk
 
 
-# Late binding — undvik cirkulär import med pension_planner
+from calc import fmt_kr
+from ui_common import _auto_hide_scrollbar
+
+
 def _imports():
-    from pension_planner import _auto_hide_scrollbar, fmt_kr
     return _auto_hide_scrollbar, fmt_kr
 
 

@@ -62,7 +62,7 @@ def brackets_with_extra(brackets: list, from_age: int, extra: float) -> list:
     """Utgiftsbrytpunkter med `extra` kr/mån tillagt från och med `from_age`.
 
     brackets = [(gräns_ålder, kostnad), …] stigande, där kostnaden gäller för
-    åldrar <= gräns_ålder (se pension_planner.cost). Brytpunkten som
+    åldrar <= gräns_ålder (se calc.cost). Brytpunkten som
     innehåller from_age delas så att tillägget börjar exakt vid from_age.
     """
     if not brackets:

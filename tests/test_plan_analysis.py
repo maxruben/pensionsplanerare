@@ -15,7 +15,7 @@ def fake_calc(start_year, start_age, values, attr='kvar_1'):
 
 
 def cost(age, brackets):
-    """Samma regel som pension_planner.cost."""
+    """Samma regel som calc.cost."""
     for limit, c in brackets:
         if age <= limit:
             return c

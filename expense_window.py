@@ -18,9 +18,10 @@ import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-# Sen import — pension_planner refererar tillbaka till detta modul
+from ui_common import center_dialog_on_parent
+
+
 def _center_dialog_on_parent(dialog, parent):
-    from pension_planner import center_dialog_on_parent
     center_dialog_on_parent(dialog, parent)
 
 

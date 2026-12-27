@@ -11,6 +11,14 @@ a = Analysis(
     datas=[],
     hiddenimports=[
         'parsing',
+        'app_common',
+        'calc',
+        'optimizer',
+        'pdf_export',
+        'ui_common',
+        'plan_tab',
+        'compare_window',
+        'suggest_window',
         # Lazy-importerade från knappar/menyer — PyInstaller ser dem inte annars
         'minpension_wizard',
         'cdp_client',

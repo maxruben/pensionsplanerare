@@ -1,4 +1,4 @@
-"""Tester för beräkningskärnan i pension_planner.py.
+"""Tester för beräkningskärnan i calc.py.
 
 SNAPSHOT innehåller slutvärdena (Kvar #1, #2, #3 sista året) för alla
 scenarier i test_scenarios.py, räknade med den nuvarande modellen. Testet
@@ -10,7 +10,7 @@ BERAKNINGAR.md.
 
 import unittest
 
-import pension_planner as pp
+import calc
 from fixtures import make_minpension_text
 from parsing import parse_minpension_text
 from plan_analysis import care_buffer
@@ -100,36 +100,36 @@ GROWTH_CASES = ((0.0, 'monthly'), (2.0, 'monthly'), (2.0, 'yearly'))
 
 class CalcTestCase(unittest.TestCase):
     def setUp(self):
-        self._end_age = pp.END_AGE
-        pp.END_AGE = 90
+        self._end_age = calc.END_AGE
+        calc.END_AGE = 90
 
     def tearDown(self):
-        pp.END_AGE = self._end_age
+        calc.END_AGE = self._end_age
 
 
 class CostTest(unittest.TestCase):
     def test_kostnad_per_alder(self):
         br = [(63, 24000), (70, 28000), (100, 21500)]
-        self.assertEqual(pp.cost(60, br), 24000)
-        self.assertEqual(pp.cost(63, br), 24000)
-        self.assertEqual(pp.cost(64, br), 28000)
-        self.assertEqual(pp.cost(100, br), 21500)
-        self.assertEqual(pp.cost(105, br), 21500)  # över sista gränsen
-        self.assertEqual(pp.cost(70, []), 0)
+        self.assertEqual(calc.cost(60, br), 24000)
+        self.assertEqual(calc.cost(63, br), 24000)
+        self.assertEqual(calc.cost(64, br), 28000)
+        self.assertEqual(calc.cost(100, br), 21500)
+        self.assertEqual(calc.cost(105, br), 21500)  # över sista gränsen
+        self.assertEqual(calc.cost(70, []), 0)
 
 
 class SnapshotTest(CalcTestCase):
     def test_snapshot(self):
         """Uppdatera SNAPSHOT (bara vid avsiktlig modelländring):
 
-        python -c "import pension_planner as pp; from test_scenarios import SCENARIOS; pp.END_AGE=90; [print(repr(s['parsed'].plan_name), [(r.year, round(r.kvar_1), round(r.kvar_2), round(r.kvar_3)) for g, m in ((0.0,'monthly'),(2.0,'monthly'),(2.0,'yearly')) for r in [pp.calculate_plan(s['parsed'], s['sparande'], s['brackets'], growth_pct=g, growth_mode=m).yearly[-1]]]) for s in SCENARIOS]"
+        python -c "import calc; from test_scenarios import SCENARIOS; calc.END_AGE=90; [print(repr(s['parsed'].plan_name), [(r.year, round(r.kvar_1), round(r.kvar_2), round(r.kvar_3)) for g, m in ((0.0,'monthly'),(2.0,'monthly'),(2.0,'yearly')) for r in [calc.calculate_plan(s['parsed'], s['sparande'], s['brackets'], growth_pct=g, growth_mode=m).yearly[-1]]]) for s in SCENARIOS]"
         """
         self.assertEqual(len(SNAPSHOT), len(SCENARIOS))
         for s in SCENARIOS:
             name = s['parsed'].plan_name
             for (g, mode), want in zip(GROWTH_CASES, SNAPSHOT[name]):
                 with self.subTest(plan=name, growth=g, mode=mode):
-                    r = pp.calculate_plan(s['parsed'], s['sparande'], s['brackets'],
+                    r = calc.calculate_plan(s['parsed'], s['sparande'], s['brackets'],
                                           growth_pct=g, growth_mode=mode).yearly[-1]
                     got = (r.year, round(r.kvar_1), round(r.kvar_2), round(r.kvar_3))
                     self.assertEqual(got, want)
@@ -142,7 +142,7 @@ class EgenskaperTest(CalcTestCase):
         self.brackets = [(70, 16000), (100, 15000)]
 
     def calc(self, **kw):
-        return pp.calculate_plan(self.parsed, 300_000, self.brackets, **kw)
+        return calc.calculate_plan(self.parsed, 300_000, self.brackets, **kw)
 
     def test_ar_och_alder(self):
         rows = self.calc().yearly
@@ -165,12 +165,12 @@ class EgenskaperTest(CalcTestCase):
 
     def test_hogre_utgifter_minskar_kvar(self):
         a = self.calc().yearly[-1]
-        b = pp.calculate_plan(self.parsed, 300_000, [(70, 17000), (100, 16000)]).yearly[-1]
+        b = calc.calculate_plan(self.parsed, 300_000, [(70, 17000), (100, 16000)]).yearly[-1]
         self.assertLess(b.kvar_2, a.kvar_2)
 
     def test_vardbuffert_med_riktig_berakning(self):
         def calc_fn(br):
-            return pp.calculate_plan(self.parsed, 300_000, br)
+            return calc.calculate_plan(self.parsed, 300_000, br)
         r = care_buffer(calc_fn, self.brackets, 85, 'kvar_3')
         self.assertIsNotNone(r['extra'])
         self.assertGreater(r['extra'], 0)
@@ -181,7 +181,7 @@ class SerialiseringTest(unittest.TestCase):
     def test_parsed_plan_fram_och_tillbaka(self):
         from fixtures import POLICY_IDS
         p = parse_minpension_text(make_minpension_text(policy_ids=POLICY_IDS))
-        back = pp._dict_to_parsed_plan(pp._parsed_plan_to_dict(p))
+        back = calc._dict_to_parsed_plan(calc._parsed_plan_to_dict(p))
         self.assertEqual(back.plan_name, p.plan_name)
         self.assertEqual((back.birth_year, back.birth_month), (p.birth_year, p.birth_month))
         self.assertEqual(back.earliest_start, p.earliest_start)

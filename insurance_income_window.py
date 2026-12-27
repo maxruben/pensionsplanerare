@@ -15,9 +15,12 @@ from matplotlib.ticker import MultipleLocator
 
 from parsing import display_name
 
-# Import lokala helpers från pension_planner — undvik cirkulär import med late binding
+from app_common import INSURANCE_COLORS
+from calc import fmt_kr
+from ui_common import _make_dot_image
+
+
 def _imports():
-    from pension_planner import INSURANCE_COLORS, _make_dot_image, fmt_kr
     return INSURANCE_COLORS, _make_dot_image, fmt_kr
 
 

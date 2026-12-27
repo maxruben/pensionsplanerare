@@ -17,13 +17,13 @@ import os
 import sys
 from pathlib import Path
 
-# Se till att projektroten är i sys.path så parsing/pension_planner kan importeras
+# Se till att projektroten är i sys.path så parsing/calc kan importeras
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 
 from parsing import Breakpoint, Insurance, ParsedPlan
-from pension_planner import _parsed_plan_to_dict, _active_at
+from calc import _parsed_plan_to_dict, _active_at
 
 TEMPLATE_PATH = ROOT / 'templates' / 'demo_settings.json'
 OUTPUT_PATH = ROOT / 'Saved' / 'demo_planer.json'

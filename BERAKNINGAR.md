@@ -1,6 +1,6 @@
 # Beräkningar — så här räknas Kvar och tillväxt
 
-Detaljer om hur `pension_planner.py` räknar fram värdena i tabellerna och
+Detaljer om hur `calc.py` (beräkningskärnan) räknar fram värdena i tabellerna och
 diagrammet. Främst för referens när du undrar varför ett enskilt värde inte
 matchar din intuition.
 

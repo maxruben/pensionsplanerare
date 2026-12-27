@@ -48,13 +48,28 @@ python generate_test_plans.py   # skapar test_plans.json att öppna via Arkiv �
 
 ## Struktur
 
-- `pension_planner.py` — huvudprogrammet (~11 600 rader). Innehåller
-  beräkningskärnan (`calculate_plan`, `cost`, skatt per ålder),
-  approximation för ändrade försäkringar (`_monthly_from_new_config`),
-  optimeraren (`optimize_plan_greedy`, `_score_plan`), PDF-export
-  (`export_to_pdf`, reportlab) samt GUI-klasserna `PlanTab` (en flik per
-  plan), `CompareWindow` (Jämför planer), `SuggestPlanWindow` (Planera uttag)
-  och `PensionPlannerApp`. Versionshantering i `get_app_version`.
+- `pension_planner.py` — startpunkten: huvudfönstret `PensionPlannerApp`
+  (menyer, flikar, inställningar, spara/öppna), `main`, start-/kraschloggning
+  och versionshantering (`get_app_version`, VERSION_*/FALLBACK_*).
+- `calc.py` — beräkningskärnan utan GUI: `calculate_plan`, `cost`, skatt per
+  ålder, approximation för ändrade försäkringar (`_monthly_from_new_config`),
+  belopp per försäkring, `_parsed_plan_to_dict`/`_dict_to_parsed_plan`,
+  `fmt_kr`. `END_AGE` ("Räkna till ålder") är ett modulvärde som appen sätter
+  — läs och skriv det som `calc.END_AGE`, importera det aldrig med
+  `from calc import END_AGE` (då syns inte ändringar).
+- `optimizer.py` — optimeraren (`optimize_plan_greedy`, `_score_plan`,
+  `_synth_optimized_plan`).
+- `pdf_export.py` — `export_to_pdf` (reportlab).
+- `app_common.py` — konstanter (KVAR_LABELS, färger, DEFAULT_BRACKETS …) och
+  `STATE_FILE`; använd `app_common.STATE_FILE` så att tester kan peka om den.
+- `ui_common.py` — GUI-hjälpare: dialogplacering/skärmar, `_Tooltip`,
+  färgprickar, scrollbars, öppna fil med standardprogram.
+- `plan_tab.py` (`PlanTab`, en flik per plan), `compare_window.py`
+  (`CompareWindow`, Jämför planer), `suggest_window.py`
+  (`SuggestPlanWindow`, Planera uttag).
+- Beroenden går bara nedåt: fönstermodulerna importerar calc/ui_common/
+  app_common, aldrig `pension_planner` (som körs som `__main__` och då
+  skulle laddas en gång till).
 - `parsing.py` — parser för text från minpension.se: `Insurance`,
   `Breakpoint`, `ParsedPlan`, `parse_minpension_text`.
 - `minpension_wizard.py` — guidad hämtning: startar Chrome med

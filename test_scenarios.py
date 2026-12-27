@@ -11,7 +11,7 @@ För att generera en JSON-fil som kan öppnas via Arkiv → Öppna i programmet:
 """
 
 from parsing import Breakpoint, Insurance, ParsedPlan
-from pension_planner import calculate_plan, fmt_kr
+from calc import calculate_plan, fmt_kr
 
 
 DEFAULT_BRACKETS = [(63, 24000), (70, 28000), (75, 26000), (80, 23000), (85, 21500), (100, 21500)]
