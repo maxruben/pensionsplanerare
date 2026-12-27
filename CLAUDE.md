@@ -82,6 +82,9 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
   konstanterna finns i `pension_planner.py`. Vid .py-körning frågas git.
   Utan git (källkod nedladdad som zip från GitHub) visas commit-id/datum från
   `archive_version.py`, som git fyller i via `export-subst` (`.gitattributes`).
+  Versionsnumret räknas där fram ur `%(describe)` (närmaste tagg + antal
+  commits sedan den) — därför måste release-taggar `vX.N.0` sättas på den
+  commit där versionen är vX.N.0 (den commit `bump_version.py` byggdes från).
 - Före exe-bygge: `python bump_version.py` (uppdaterar FALLBACK_*-värdena).
 - `python build.py` — genererar demo, kör PyInstaller (`build.spec`,
   onedir) och skapar `dist/pensionsplanerare.zip` för GitHub Release.

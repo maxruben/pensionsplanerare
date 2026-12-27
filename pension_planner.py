@@ -114,8 +114,8 @@ def get_app_version():
         except Exception:
             info = None
         if info:
-            sha, commit_date = info
-            return (f'(källkod {sha})', sha, commit_date, 'py-zip')
+            sha, commit_date, version = info
+            return (version or f'(källkod {sha})', sha, commit_date, 'py-zip')
         return ('(okänd version)', FALLBACK_SHA, FALLBACK_DATE, runtime_kind)
     return FALLBACK_VERSION, FALLBACK_SHA, FALLBACK_DATE, runtime_kind
 
@@ -9372,7 +9372,7 @@ class PensionPlannerApp:
         }.get(runtime_kind, runtime_kind)
         msg = (
             f"Pension Planner {version_str}\n"
-            f"Build: {sha}\n"
+            f"Build (git): {sha}\n"
             f"Datum: {commit_date}\n"
             f"Körs som: {runtime_label}"
         )
