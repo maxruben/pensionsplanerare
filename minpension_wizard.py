@@ -276,6 +276,9 @@ class MinpensionWizard:
         # Chrome-target-id:n när vi använder ny-flik-flödet från plan-listan
         self._list_tab_handle = None
         self._scrape_tab_handle = None
+        # Planens URL i plan-listan om planen valdes där (för "Hämta igen");
+        # None om användaren själv öppnade planen i Chrome
+        self._last_plan_url = None
         self.top = tk.Toplevel(app.root)
         self.top.title("Hämta från minpension.se")
         self._apply_initial_geometry()
@@ -426,10 +429,19 @@ class MinpensionWizard:
 
     # ---- State machine ----
 
-    def _set_instructions(self, text: str):
+    def _set_instructions(self, text: str, warning: str = ''):
+        """Visa instruktionstext; en ev. varning visas först i röd ruta."""
         self.instr.config(state='normal')
         self.instr.delete('1.0', 'end')
-        self.instr.insert('1.0', text)
+        if warning:
+            self.instr.tag_configure(
+                'warning', foreground='#8a1c1c', background='#fdecea',
+                font=('TkDefaultFont', 10, 'bold'),
+                lmargin1=6, lmargin2=6, rmargin=6, spacing1=4, spacing3=4,
+            )
+            self.instr.insert('1.0', warning.rstrip('\n') + '\n', ('warning',))
+            self.instr.insert('end', '\n')
+        self.instr.insert('end', text)
         self.instr.config(state='disabled')
 
     def _update_state(self):
@@ -583,6 +595,20 @@ class MinpensionWizard:
                 )
 
             summary = self._format_plan_summary(parsed, n, expanded)
+            try:
+                from fetch_compare import fetch_problems
+                problems = fetch_problems(parsed)
+            except Exception:
+                problems = []
+            warning = ''
+            if problems:
+                warning = (
+                    '⚠ Hämtningen verkar ofullständig\n'
+                    + '\n'.join(f'• {p}' for p in problems)
+                    + '\nKlicka "Hämta igen". Hjälper det inte: kontrollera '
+                    'planen i Chrome-fönstret (alla rader utfällda?) innan du '
+                    'använder den.'
+                )
             diff_msg = ''
             if self._matching_tab is not None and parsed is not None:
                 try:
@@ -597,7 +623,9 @@ class MinpensionWizard:
                         + (f" (hämtad {when})" if when else '') + ":"
                     )
                     diff_msg = head + '\n' + '\n'.join(f'  • {d}' for d in diffs) + '\n\n'
-            self._set_instructions(f"{summary}\n\n{diff_msg}{action_msg}")
+            self._set_instructions(
+                f"{summary}\n\n{diff_msg}{action_msg}", warning=warning,
+            )
             self.action_btn.pack_forget()
             self.confirm_new_btn.pack_forget()
             self.confirm_replace_btn.pack_forget()
@@ -612,6 +640,9 @@ class MinpensionWizard:
             else:
                 self.confirm_new_btn.config(text='Använd → Ny flik')
                 self.confirm_new_btn.pack(side='left')
+            if problems:
+                self.action_btn.config(text='Hämta igen', state='normal')
+                self.action_btn.pack(side='left', padx=(6, 0))
             self.status_label.config(text='')
 
     def _on_action(self):
@@ -623,6 +654,22 @@ class MinpensionWizard:
             self._select_and_fetch()
         elif self.state == 'fetch':
             self._fetch_data()
+        elif self.state == 'confirm':
+            self._retry_fetch()
+
+    def _retry_fetch(self):
+        """Hämta samma plan igen (efter en ofullständig hämtning)."""
+        self.fetched_text = ''
+        if self._last_plan_url:
+            # Planen valdes i listan — öppna den på nytt i en ny flik
+            self.state = 'plan_selection'
+            self._update_state()
+            self._open_plan_and_fetch(self._last_plan_url)
+        else:
+            # Användaren öppnade planen själv — den är kvar i fliken
+            self.state = 'fetch'
+            self._update_state()
+            self.top.after(50, self._fetch_data)
 
     # ---- Steg-handlers ----
 
@@ -662,6 +709,7 @@ class MinpensionWizard:
                 "Är fönstret stängt? Starta om wizarden.")
             return
         # Detektera vilken sidtyp Chrome-fliken visar
+        self._last_plan_url = None
         self.action_btn.config(state='disabled')
         self.status_label.config(text='Detekterar sidtyp…')
         self.top.update_idletasks()
@@ -843,7 +891,12 @@ class MinpensionWizard:
             _show_error_copyable(self.top, "Fel", "Ogiltigt val.")
             return
         plan_url = self._plan_list[idx].get('url', '')
+        self._open_plan_and_fetch(plan_url)
 
+    def _open_plan_and_fetch(self, plan_url: str):
+        """Öppna plan-listan i en ny flik, klicka planen med plan_url och
+        hämta den. Används vid val i listan och av "Hämta igen"."""
+        self._last_plan_url = plan_url
         driver = self._get_driver()
         if driver is None:
             return

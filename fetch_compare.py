@@ -1,4 +1,11 @@
-"""Jämför en ny hämtning av en plan med den som redan finns i en flik.
+"""Kontroller av hämtade planer: är hämtningen komplett, och vad skiljer
+den från en tidigare hämtning av samma plan?
+
+fetch_problems() kontrollerar att beloppen per försäkring summerar till
+minpensions egen rad "Summa före skatt" — saknas en försäkring (t.ex. för
+att en kategori inte fälldes ut vid hämtningen) går summan inte ihop.
+
+compare_fetches() jämför en ny hämtning med den som redan finns i en flik.
 
 Används av minpension-wizarden innan användaren väljer att ersätta eller
 behålla den gamla planen. Försäkringar matchas på försäkringsnummer när
@@ -109,3 +116,52 @@ def compare_fetches(old_parsed, new_parsed) -> list:
             'minpension.se ändrat ordningen på dem.'
         )
     return msgs
+
+
+def _fmt_ym(d) -> str:
+    return f'{d[0]}-{d[1]:02d}'
+
+
+def fetch_problems(parsed) -> list:
+    """Returnera textrader om hämtningen verkar ofullständig, annars [].
+
+    Gäller bara planer med belopp per försäkring (hämtade via wizarden) —
+    manuellt inklistrad text utan utfällda kategorier saknar sådana belopp
+    och ger ingen varning.
+    """
+    if parsed is None:
+        return ['Planen kunde inte tolkas.']
+    if not parsed.breakpoints:
+        return ['Inga belopp ("Summa före skatt") hittades på sidan.']
+    insurances = list(parsed.insurances)
+    with_amounts = [i for i in insurances if any(a is not None for a in i.amounts_before_tax)]
+    if not with_amounts:
+        return []
+    problems = []
+    missing = [i.name for i in insurances if i not in with_amounts]
+    if missing:
+        problems.append('Belopp saknas för: ' + ', '.join(missing) + '.')
+
+    salary = parsed.category_totals.get('lön') or []
+    bad = []
+    for k, bp in enumerate(parsed.breakpoints):
+        if bp.before_tax is None:
+            continue
+        total = sum(
+            (i.amounts_before_tax[k] or 0) for i in insurances
+            if k < len(i.amounts_before_tax)
+        )
+        if k < len(salary) and salary[k]:
+            total += salary[k]
+        # Tolerans för avrundning: 1 kr per försäkring
+        if abs(bp.before_tax - total) > len(insurances):
+            bad.append((bp.date, bp.before_tax - total))
+    if bad:
+        date, diff = bad[0]
+        problems.append(
+            f'Försäkringarnas belopp summerar inte till minpensions "Summa före '
+            f'skatt" för {len(bad)} av {len(parsed.breakpoints)} perioder '
+            f'(t.ex. {_fmt_ym(date)}: {_fmt_kr(abs(diff))} kr '
+            f'{"saknas" if diff > 0 else "för mycket"}).'
+        )
+    return problems

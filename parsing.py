@@ -34,6 +34,10 @@ class ParsedPlan:
     birth_year: Optional[int] = None
     birth_month: Optional[int] = None
     earliest_start: Optional[tuple] = None
+    # Kategorirader i beloppstabellen (gemener: 'lön', 'privat pension',
+    # 'tjänstepension', 'allmän pension') → belopp per brytpunkt. Används
+    # för att kontrollera att hämtningen är komplett (se fetch_compare).
+    category_totals: dict = field(default_factory=dict)
 
 
 _MONTHS = {
@@ -299,7 +303,10 @@ def parse_minpension_text(text: str) -> ParsedPlan:
                 result.earliest_start = ins.start
 
     # Per-försäkring-belopp (om data är hämtad via minpension-scraper-wizarden)
-    _parse_per_insurance_amounts(lines, len(result.breakpoints), result.insurances)
+    _parse_per_insurance_amounts(
+        lines, len(result.breakpoints), result.insurances,
+        category_totals=result.category_totals,
+    )
 
     # Försäkringsnummer (om hämtade via wizarden) — matchas på rå-namn
     if policy_pairs:
@@ -363,7 +370,8 @@ def _read_value_lines(lines: list, start_idx: int, max_count: int):
     return amounts, j
 
 
-def _parse_per_insurance_amounts(lines: list, num_dates: int, insurances: list) -> None:
+def _parse_per_insurance_amounts(lines: list, num_dates: int, insurances: list,
+                                 category_totals: dict = None) -> None:
     """Parsa per-försäkring kr/mån-belopp efter Summa-raderna.
 
     Sätter `insurance.amounts_before_tax` på matchande insurances. Muterar in-place.
@@ -426,7 +434,9 @@ def _parse_per_insurance_amounts(lines: list, num_dates: int, insurances: list) 
                 i += 1
             # Konsumera kategori-totalvärden — använd robusta läsaren så vi
             # stoppar vid första icke-värde-rad
-            _, i = _read_value_lines(lines, i, num_dates)
+            totals, i = _read_value_lines(lines, i, num_dates)
+            if category_totals is not None and line_lower not in category_totals:
+                category_totals[line_lower] = totals
             continue
 
         # Värde-rad utan kontext — okänd, hoppa

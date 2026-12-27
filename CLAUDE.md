@@ -61,8 +61,11 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
   / `split_policy_block`) → `Insurance.policy_id`. Visa bara
   `policy_short`/`display_name` (fyra sista tecknen) — numren kan innehålla
   personnummer; aldrig i PDF, testdata eller commits.
-- `fetch_compare.py` — jämför ny hämtning med befintlig flik (på
-  försäkringsnummer, annars namn) och ger varningar i wizardens bekräftelsesteg.
+- `fetch_compare.py` — `fetch_problems` kontrollerar att en hämtning är
+  komplett (belopp per försäkring + lön = minpensions "Summa före skatt";
+  lönen finns i `ParsedPlan.category_totals['lön']`), `compare_fetches`
+  jämför ny hämtning med befintlig flik (på försäkringsnummer, annars namn).
+  Båda visas i wizardens bekräftelsesteg; vid problem finns "Hämta igen".
 - `plan_analysis.py` — ren beräkning för Jämför-fliken "Brytpunkt & vård":
   `crossovers` (när en plans Kvar går om en annans) och `care_buffer`
   (största extra kr/mån från en ålder utan att Kvar blir negativt).

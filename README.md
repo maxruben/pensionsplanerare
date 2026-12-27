@@ -155,6 +155,14 @@ vänster för att gå vidare, och **Avbryt** stänger fönstret när som helst.
      **Jämför planer...**. Saknar den gamla planen hämtningsdatum får
      den tillägget "(gammal)".
 
+   Appen kontrollerar också att hämtningen är komplett: beloppen per
+   försäkring ska summera till minpensions egen rad "Summa före skatt"
+   (lön borträknad). Saknas något — t.ex. för att en kategori inte hann
+   fällas ut — visas en röd ruta **⚠ Hämtningen verkar ofullständig** med
+   vad som saknas, och knappen **Hämta igen**. Hämtar du om en plan som
+   redan finns i en flik visas också vad som ändrats sedan förra
+   hämtningen (se *Försäkringsnummer* nedan).
+
 ![Steg 2 i Hämta-fönstret: lista över uttagsplaner med sökfält](docs/screenshots/wizard_plan_list.png)
 
 ![Steg 4 i Hämta-fönstret: sammanfattning av den hämtade planen](docs/screenshots/wizard_confirm.png)
