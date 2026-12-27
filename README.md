@@ -649,6 +649,19 @@ typiskt 5-10 % för normalt förändrade planer, ibland större för stora
 förändringar (Livet ut → fast dur kan underskatta månadsbeloppet 2-3x).
 Verifiera alltid slutförslag mot en riktig plan från minpension.
 
+### Automatiska tester
+Testerna finns i mappen `tests/` och körs från programmappen med
+
+```powershell
+python -m unittest -v
+```
+
+De kontrollerar tolkningen av text från minpension.se, försäkringsnumren,
+varningen för ofullständig hämtning, jämförelsen mellan hämtningar,
+brytpunkt/vårdbuffert och att beräkningarna ger samma resultat som
+tidigare. Testerna använder bara påhittad data. På GitHub körs de
+automatiskt vid varje push (fliken **Actions**) på Windows och Linux.
+
 ### Bygg som .exe (för delning utan Python)
 ```powershell
 pip install pyinstaller

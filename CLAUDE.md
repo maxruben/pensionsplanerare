@@ -31,12 +31,20 @@ Start loggas till `pension_planner_startup.log`, krascher till
 ## Testa
 
 ```
+python -m unittest -v           # automatiska tester i tests/ (bara standardbiblioteket)
 python test_scenarios.py        # bygger ParsedPlan direkt och kör calculate_plan
 python generate_test_plans.py   # skapar test_plans.json att öppna via Arkiv → Öppna
 ```
 
-Det finns inget pytest-ramverk; `test_scenarios.py` skriver ut resultat och
-ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appen.
+- `tests/` använder `unittest` (inget pytest). `tests/fixtures.py` bygger
+  påhittad minpension-text i samma format som en riktig hämtning — använd
+  den i nya tester, aldrig riktiga data eller försäkringsnummer.
+- `tests/test_calculations.py` har `SNAPSHOT` med slutvärden för alla
+  scenarier i `test_scenarios.py`. Ändras beräkningarna med flit: uppdatera
+  SNAPSHOT (kommandot står i testet) och `BERAKNINGAR.md`.
+- GitHub Actions (`.github/workflows/tester.yml`) kör testerna vid varje
+  push: Windows med Python 3.9 och 3.14 samt Linux.
+- GUI-ändringar behöver fortfarande provas genom att starta appen.
 
 ## Struktur
 
@@ -100,4 +108,4 @@ ska köras igenom utan fel. GUI-ändringar behöver provas genom att starta appe
   `Saved/*.json`, `.chrome_minpension/` och loggar är gitignorerade —
   håll det så. Testdata och demo ska vara fabricerade.
 - Beräkningarna är en empiriskt kalibrerad approximation, inte minpensions
-  aktuariella modell; ändra dem varsamt och kör `test_scenarios.py`.
+  aktuariella modell; ändra dem varsamt och kör testerna.

@@ -78,10 +78,14 @@ def brackets_with_extra(brackets: list, from_age: int, extra: float) -> list:
                 out.append((from_age - 1, c))
             out.append((limit, c + extra))
         prev_limit = limit
-    if brackets[-1][0] < from_age:
+    last_limit, last_cost = brackets[-1]
+    if last_limit < from_age:
         # Tillägget börjar efter sista brytpunkten — cost() använder sista
-        # brytpunktens kostnad för högre åldrar, så lägg till en egen.
-        out.append((10**6, brackets[-1][1] + extra))
+        # brytpunktens kostnad för högre åldrar. Låt den gälla fram till
+        # from_age och lägg till en egen brytpunkt med tillägget därefter.
+        if last_limit < from_age - 1:
+            out.append((from_age - 1, last_cost))
+        out.append((10**6, last_cost + extra))
     return out
 
 
